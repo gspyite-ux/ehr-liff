@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>睿康好野人eHR 打卡</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root { --green:#2e7d5b; --light:#e8f3ee; --red:#c0392b; --gray:#666; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang TC","Noto Sans TC",Arial,sans-serif; background:#f4f6f5; color:#222; }
+  .wrap { max-width:480px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border-radius:14px; padding:18px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { color:var(--gray); font-size:14px; }
+  .clock { font-size:52px; font-weight:700; text-align:center; letter-spacing:1px; margin:8px 0 0; }
+  .date { text-align:center; color:var(--gray); }
+  button { font-size:18px; border:0; border-radius:12px; padding:16px; width:100%; cursor:pointer; }
+  .primary { background:var(--green); color:#fff; font-weight:700; font-size:22px; }
+  .secondary { background:var(--light); color:var(--green); }
+  .row { display:flex; gap:10px; margin-top:10px; }
+  .row button { font-size:16px; padding:12px; }
+  button:disabled { opacity:.5; }
+  input, select, textarea { width:100%; font-size:17px; padding:12px; border:1px solid #ccc; border-radius:10px; margin:6px 0 12px; }
+  label { font-size:14px; color:var(--gray); }
+  .msg { padding:12px; border-radius:10px; margin-top:12px; font-size:15px; line-height:1.5; }
+  .ok { background:var(--light); color:var(--green); }
+  .err { background:#fdecea; color:var(--red); }
+  ul { list-style:none; padding:0; margin:0; }
+  li { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #eee; font-size:15px; }
+  li:last-child { border-bottom:0; }
+  .tag { font-size:12px; background:#fff3cd; color:#8a6d00; border-radius:6px; padding:1px 6px; margin-left:6px; }
+  .hidden { display:none; }
+  .small { font-size:13px; color:var(--gray); line-height:1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="loading"><div class="sub">讀取中…</div></div>
+
+  <!-- 未綁定 -->
+  <div class="card hidden" id="bindCard">
+    <h1>第一次使用，請綁定員工身分</h1>
+    <div class="sub">一個 LINE 帳號只能綁一位同仁，送出後由人資核准。</div>
+    <div style="margin-top:14px">
+      <label for="empId">員工編號</label>
+      <input id="empId" autocomplete="off" placeholder="例如 E0012">
+      <label for="empName">姓名</label>
+      <input id="empName" autocomplete="off">
+      <button class="primary" id="bindBtn">送出綁定</button>
+    </div>
+    <p class="small">打卡時系統只在你按下按鈕的當下讀一次手機定位，用來確認你在哪個門市或總部，不會持續追蹤。打卡紀錄依法保存 5 年。</p>
+    <div id="bindMsg"></div>
+  </div>
+
+  <!-- 待核准 / 停用 -->
+  <div class="card hidden" id="waitCard">
+    <h1 id="waitTitle">綁定已送出</h1>
+    <div class="sub" id="waitText">人資核准後就能打卡，核准後重新開啟這個頁面即可。</div>
+  </div>
+
+  <!-- 打卡 -->
+  <div class="hidden" id="punchArea">
+    <div class="card">
+      <h1 id="who"></h1>
+      <div class="sub" id="where"></div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="today"></div>
+      <div style="margin-top:16px">
+        <button class="primary" id="mainBtn">上班打卡</button>
+        <div class="row">
+          <button class="secondary" id="moveBtn">移點（去別的地點）</button>
+          <button class="secondary" id="arriveBtn">抵達</button>
+        </div>
+        <div class="row">
+          <button class="secondary" id="otherBtn">改打其他類型</button>
+        </div>
+      </div>
+      <div id="punchMsg"></div>
+    </div>
+
+    <!-- 支援原因 -->
+    <div class="card hidden" id="reasonCard">
+      <h1 id="reasonTitle">你不在所屬地點</h1>
+      <div class="sub" id="reasonSub">請選擇這次在這裡上班的原因</div>
+      <label for="reason">原因</label>
+      <select id="reason"></select>
+      <label for="note">補充說明（選「其他」時必填）</label>
+      <textarea id="note" rows="2"></textarea>
+      <button class="primary" id="reasonBtn">確認打卡</button>
+      <div class="row"><button class="secondary" id="reasonCancel">取消</button></div>
+    </div>
+
+    <!-- 改打其他類型 -->
+    <div class="card hidden" id="typeCard">
+      <h1>選擇打卡類型</h1>
+      <div class="row"><button class="secondary" data-type="上班">上班</button><button class="secondary" data-type="下班">下班</button></div>
+      <div class="row"><button class="secondary" id="typeCancel">取消</button></div>
+    </div>
+
+    <div class="card">
+      <h1 style="font-size:16px">今天的打卡</h1>
+      <ul id="todayList"><li><span class="sub">還沒有紀錄</span></li></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 要填的兩個設定 ===== */
+const LIFF_ID = '2013179814-FRMcA1K8';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxh8yv2u-EXhRISNcE-DPxWi2uGjhim4QaTO96fKdjpyEZ2E-9HbuYO4_VkfQy51brqpw/exec';
+/* ========================== */
+
+let idToken = '';
+let state = null;
+let pending = null; // 等待選原因的打卡
+
+const $ = id => document.getElementById(id);
+const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
+function msg(boxId, text, ok) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + (ok ? 'ok' : 'err');
+  d.textContent = text;
+  $(boxId).replaceChildren(d);
+}
+
+async function api(action, body = {}) {
+  const res = await fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ action, idToken }, body))
+  });
+  if (!res.ok) throw new Error('伺服器沒有回應（' + res.status + '）');
+  return res.json();
+}
+
+function tick() {
+  const now = new Date();
+  $('clock').textContent = now.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Taipei' });
+  $('today').textContent = now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Taipei' });
+}
+
+async function main() {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    idToken = liff.getIDToken();
+    await refresh();
+  } catch (e) {
+    show('loading');
+    $('loading').replaceChildren(Object.assign(document.createElement('div'), { className: 'msg err', textContent: '無法開啟：' + e.message }));
+  }
+}
+
+async function refresh() {
+  state = await api('status');
+  show('loading', false);
+  if (!state.ok) { show('loading'); msg('loading', state.error, false); return; }
+  show('bindCard', state.state === '未綁定');
+  show('waitCard', state.state === '待核准' || state.state === '停用');
+  if (state.state === '停用') { $('waitTitle').textContent = '帳號已停用'; $('waitText').textContent = '請找人資確認。'; }
+  show('punchArea', state.state === '已綁定');
+  if (state.state === '已綁定') renderPunch();
+}
+
+function renderPunch() {
+  $('who').textContent = state.name + '（' + state.empId + '）';
+  $('where').textContent = '所屬：' + (state.home || '未設定') + (state.working ? '・目前上班中（' + state.lastLocation + '）' : '');
+  const main = state.suggested;
+  $('mainBtn').textContent = main + '打卡';
+  $('mainBtn').dataset.type = main;
+  $('moveBtn').disabled = !state.working || state.lastType === '移點';
+  $('arriveBtn').disabled = state.lastType !== '移點';
+  const ul = $('todayList');
+  ul.replaceChildren();
+  if (!state.today.length) {
+    const li = document.createElement('li'); li.innerHTML = '<span class="sub">還沒有紀錄</span>'; ul.appendChild(li);
+  }
+  state.today.forEach(r => {
+    const li = document.createElement('li');
+    const a = document.createElement('span'); a.textContent = r.time + '　' + r.type;
+    const b = document.createElement('span'); b.textContent = r.location + '・' + r.distance + ' 公尺';
+    if (r.support) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '支援'; b.appendChild(t); }
+    li.append(a, b); ul.appendChild(li);
+  });
+  tick();
+}
+
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('這支手機不支援定位'));
+    navigator.geolocation.getCurrentPosition(
+      p => resolve(p.coords),
+      err => reject(new Error(err.code === 1
+        ? '沒有定位權限。請到手機設定允許 LINE 使用位置資訊，再重開這個頁面。'
+        : '暫時拿不到定位，請到門口或窗邊再試一次。')),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+
+function setBusy(on) {
+  ['mainBtn', 'moveBtn', 'arriveBtn', 'otherBtn', 'reasonBtn'].forEach(id => { if (on) $(id).disabled = true; });
+  if (!on && state && state.state === '已綁定') renderPunch();
+  $('mainBtn').disabled = on; $('otherBtn').disabled = on; $('reasonBtn').disabled = on;
+}
+
+async function punch(type, extra = {}) {
+  setBusy(true);
+  msg('punchMsg', '定位中…', true);
+  try {
+    const c = pending && pending.type === type ? pending.coords : await getPosition();
+    const r = await api('punch', Object.assign({
+      type, lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, device: navigator.userAgent
+    }, extra));
+    if (r.needReason) {
+      pending = { type, coords: c };
+      $('reasonTitle').textContent = '你在' + r.location + '（' + r.distance + ' 公尺）';
+      $('reasonSub').textContent = '這裡不是你的所屬地點，請選擇原因。';
+      const sel = $('reason'); sel.replaceChildren();
+      r.reasons.forEach(x => sel.appendChild(Object.assign(document.createElement('option'), { value: x, textContent: x })));
+      if (r.needNote) msg('punchMsg', '選「其他」時請寫補充說明', false); else $('punchMsg').replaceChildren();
+      show('reasonCard'); return;
+    }
+    pending = null; show('reasonCard', false);
+    if (!r.ok) { msg('punchMsg', r.error, false); return; }
+    msg('punchMsg', r.location + ' ' + r.type + '打卡成功 ' + r.time + '（距離 ' + r.distance + ' 公尺）' + (r.support ? '・支援：' + r.reason : ''), true);
+    state = await api('status');
+    if (state.ok) renderPunch();
+  } catch (e) {
+    msg('punchMsg', e.message, false);
+  } finally {
+    setBusy(false);
+  }
+}
+
+$('bindBtn').onclick = async () => {
+  const empId = $('empId').value.trim(), name = $('empName').value.trim();
+  if (!empId || !name) { msg('bindMsg', '請輸入員工編號和姓名', false); return; }
+  $('bindBtn').disabled = true;
+  try {
+    const r = await api('bind', { empId, name });
+    if (!r.ok) { msg('bindMsg', r.error, false); return; }
+    await refresh();
+  } catch (e) { msg('bindMsg', e.message, false); }
+  finally { $('bindBtn').disabled = false; }
+};
+$('mainBtn').onclick = () => punch($('mainBtn').dataset.type);
+$('moveBtn').onclick = () => punch('移點');
+$('arriveBtn').onclick = () => punch('抵達');
+$('otherBtn').onclick = () => show('typeCard');
+$('typeCancel').onclick = () => show('typeCard', false);
+document.querySelectorAll('#typeCard [data-type]').forEach(b => b.onclick = () => { show('typeCard', false); punch(b.dataset.type); });
+$('reasonBtn').onclick = () => punch(pending.type, { reason: $('reason').value, note: $('note').value.trim() });
+$('reasonCancel').onclick = () => { pending = null; show('reasonCard', false); $('punchMsg').replaceChildren(); };
+setInterval(tick, 10000);
+main();
+</script>
+</body>
+</html>
