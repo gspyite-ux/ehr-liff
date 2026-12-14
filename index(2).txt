@@ -36,21 +36,22 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="card hidden" id="errBanner"></div>
   <div class="card" id="loading"><div class="sub">讀取中…</div></div>
 
   <!-- 未綁定 -->
   <div class="card hidden" id="bindCard">
     <h1>第一次使用，請綁定員工身分</h1>
     <div class="sub">一個 LINE 帳號只能綁一位同仁，送出後由人資核准。</div>
-    <div style="margin-top:14px">
+    <form id="bindForm" style="margin-top:14px" autocomplete="off">
       <label for="empId">員工編號</label>
-      <input id="empId" autocomplete="off" placeholder="例如 E0012">
+      <input id="empId" autocomplete="off" autocapitalize="characters" placeholder="例如 E0012" enterkeyhint="next">
       <label for="empName">姓名</label>
-      <input id="empName" autocomplete="off">
-      <button class="primary" id="bindBtn">送出綁定</button>
-    </div>
-    <p class="small">打卡時系統只在你按下按鈕的當下讀一次手機定位，用來確認你在哪個門市或總部，不會持續追蹤。打卡紀錄依法保存 5 年。</p>
+      <input id="empName" autocomplete="off" enterkeyhint="send">
+      <button type="submit" class="primary" id="bindBtn">送出綁定</button>
+    </form>
     <div id="bindMsg"></div>
+    <p class="small">打卡時系統只在你按下按鈕的當下讀一次手機定位，用來確認你在哪個門市或總部，不會持續追蹤。打卡紀錄依法保存 5 年。</p>
   </div>
 
   <!-- 待核准 / 停用 -->
@@ -103,6 +104,7 @@
       <ul id="todayList"><li><span class="sub">還沒有紀錄</span></li></ul>
     </div>
   </div>
+  <p class="small" style="text-align:center;color:#999">網頁版本 2</p>
 </div>
 
 <script>
@@ -122,16 +124,39 @@ function msg(boxId, text, ok) {
   d.className = 'msg ' + (ok ? 'ok' : 'err');
   d.textContent = text;
   $(boxId).replaceChildren(d);
+  try { d.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
 }
+function fatal(text) {
+  const b = $('errBanner');
+  b.replaceChildren(Object.assign(document.createElement('div'), { className: 'msg err', textContent: text }));
+  show('errBanner');
+  try { b.scrollIntoView({ block: 'start' }); } catch (e) {}
+}
+window.addEventListener('error', e => fatal('網頁發生錯誤：' + (e.message || e)));
+window.addEventListener('unhandledrejection', e => fatal('網頁發生錯誤：' + ((e.reason && e.reason.message) || e.reason)));
 
 async function api(action, body = {}) {
-  const res = await fetch(GAS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ action, idToken }, body))
-  });
-  if (!res.ok) throw new Error('伺服器沒有回應（' + res.status + '）');
-  return res.json();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  let res, text;
+  try {
+    res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action, idToken }, body)),
+      signal: ctrl.signal
+    });
+    text = await res.text();
+  } catch (e) {
+    throw new Error(e.name === 'AbortError'
+      ? '伺服器 30 秒沒有回應，請稍後再試（' + action + '）'
+      : '連不上伺服器：' + e.message + '（' + action + '）');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok) throw new Error('伺服器回應錯誤 ' + res.status + '（' + action + '）');
+  try { return JSON.parse(text); }
+  catch (e) { throw new Error('伺服器回傳的不是資料，可能程式部署有問題（' + action + '）：' + text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)); }
 }
 
 function tick() {
@@ -145,6 +170,7 @@ async function main() {
     await liff.init({ liffId: LIFF_ID });
     if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
     idToken = liff.getIDToken();
+    if (!idToken) throw new Error('拿不到 LINE 身分。請到 LINE Developers 確認 LIFF 的 Scopes 有勾 openid，再重開頁面。');
     await refresh();
   } catch (e) {
     show('loading');
@@ -233,17 +259,22 @@ async function punch(type, extra = {}) {
   }
 }
 
-$('bindBtn').onclick = async () => {
-  const empId = $('empId').value.trim(), name = $('empName').value.trim();
+$('bindForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  if (document.activeElement) document.activeElement.blur();
+  const empId = $('empId').value.normalize('NFKC').replace(/\s+/g, '').toUpperCase(), name = $('empName').value.normalize('NFKC').replace(/\s+/g, '');
   if (!empId || !name) { msg('bindMsg', '請輸入員工編號和姓名', false); return; }
+  if (!idToken) { msg('bindMsg', '還沒取得 LINE 身分，請關掉頁面再從 LINE 開一次', false); return; }
   $('bindBtn').disabled = true;
+  msg('bindMsg', '送出中，請稍候…', true);
   try {
     const r = await api('bind', { empId, name });
-    if (!r.ok) { msg('bindMsg', r.error, false); return; }
+    if (!r.ok) { msg('bindMsg', r.error || '綁定沒有成功，伺服器沒有說明原因', false); return; }
+    msg('bindMsg', r.message || '綁定已送出，等人資核准', true);
     await refresh();
   } catch (e) { msg('bindMsg', e.message, false); }
   finally { $('bindBtn').disabled = false; }
-};
+});
 $('mainBtn').onclick = () => punch($('mainBtn').dataset.type);
 $('moveBtn').onclick = () => punch('移點');
 $('arriveBtn').onclick = () => punch('抵達');
