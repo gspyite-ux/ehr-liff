@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16694d">
-<title>睿康好野人eHR 打卡</title>
+<title>睿康好野人eHR</title>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   :root {
@@ -118,9 +118,54 @@
   @keyframes pop { from { transform:scale(.85); opacity:0; } }
 
   /* 分頁 */
-  .seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#fff; border-radius:16px; padding:4px; margin-bottom:14px; box-shadow:0 6px 20px rgba(22,60,45,.08); }
+  .seg { display:grid; grid-template-columns:repeat(var(--n,2),1fr); gap:4px; background:#fff; border-radius:16px; padding:4px; margin-bottom:14px; box-shadow:0 6px 20px rgba(22,60,45,.08); }
   .seg button { background:transparent; color:var(--muted); font-size:15.5px; font-weight:700; padding:11px 4px; border-radius:12px; }
   .seg button.on { background:var(--brand); color:#fff; }
+  .seg button { position:relative; }
+  .badge { position:absolute; top:3px; right:6px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--red); color:#fff; font-size:11px; font-weight:800; line-height:18px; }
+
+  /* 第 3 階段：申請與審核 */
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile { background:#f3f6f5; border-radius:14px; padding:14px 4px 12px; font-size:14px; font-weight:700; color:var(--ink); display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .tile .ti { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#fff; font-size:15px; font-weight:800; }
+  .bal { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .bal span { background:var(--brand-soft); color:var(--brand); border-radius:10px; padding:6px 10px; font-size:13px; font-weight:700; }
+  .bal span.gray { background:#eef1f0; color:var(--muted); font-weight:600; }
+  .rq { border-top:1px solid var(--line); padding:12px 0; }
+  .rq:first-of-type { border-top:0; padding-top:2px; }
+  .rq .r1 { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+  .rq .rt { font-weight:700; font-size:15px; }
+  .rq .rw { font-size:13.5px; color:var(--ink); margin-top:4px; line-height:1.55; white-space:pre-line; }
+  .rq .rm { font-size:12.5px; color:var(--muted); margin-top:3px; line-height:1.55; white-space:pre-line; }
+  .rq .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .rq .acts .btn { padding:11px; font-size:15px; margin:0; }
+  .stt { font-size:12px; font-weight:800; padding:3px 9px; border-radius:999px; white-space:nowrap; background:#eef1f0; color:var(--muted); }
+  .stt.wait { background:var(--warn-bg); color:var(--warn); }
+  .stt.yes { background:var(--brand-soft); color:var(--brand); }
+  .stt.no { background:var(--red-soft); color:var(--red); }
+  .warnbox { background:var(--warn-bg); color:var(--warn); border-radius:10px; padding:8px 10px; font-size:13px; line-height:1.55; margin-top:8px; white-space:pre-line; }
+  .blockbox { background:var(--red-soft); color:var(--red); border-radius:10px; padding:8px 10px; font-size:13px; line-height:1.55; margin-top:8px; white-space:pre-line; }
+  .preview { background:#f6f8f7; border-radius:14px; padding:12px 14px; margin-top:16px; }
+  .preview .pt { font-weight:800; font-size:16px; }
+  .preview .pl { font-size:13.5px; color:var(--muted); margin-top:6px; line-height:1.6; white-space:pre-line; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .row2 label { margin-top:14px; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:14px; font-size:15px; font-weight:600; color:var(--ink); }
+  .check input { width:20px; height:20px; padding:0; }
+  .linkbtn { background:none; color:var(--brand); font-weight:700; font-size:14px; padding:6px 0; }
+  .need { display:grid; grid-template-columns:1.25fr 1fr 34px; gap:6px; margin-top:8px; align-items:center; }
+  .need input, .need select { font-size:15px; padding:10px; }
+  .need .x { background:#f3f6f5; border-radius:10px; height:40px; font-size:18px; color:var(--muted); }
+  .staff { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 0; border-top:1px solid var(--line); width:100%; background:none; text-align:left; font-size:15px; color:var(--ink); }
+  .staff:first-of-type { border-top:0; }
+  .staff .nm { font-weight:700; }
+  .staff .mm { font-size:12px; color:var(--muted); }
+  .nd { border-top:1px solid var(--line); padding:9px 0; font-size:14px; line-height:1.55; }
+  .nd.clash { background:var(--warn-bg); margin:0 -10px; padding:9px 10px; border-radius:10px; border-top:0; }
+  .subseg { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; background:#eef1f0; border-radius:12px; padding:3px; margin-bottom:12px; }
+  .subseg button { background:transparent; color:var(--muted); font-weight:700; font-size:14px; padding:8px 2px; border-radius:9px; position:relative; }
+  .subseg button.on { background:#fff; color:var(--ink); }
+  .imgview { max-width:100%; max-height:70vh; border-radius:12px; display:block; margin:0 auto; }
 
   /* 今天的班 */
   .shift { display:flex; align-items:center; gap:8px; justify-content:center; flex-wrap:wrap; background:#f6f8f7; border-radius:12px; padding:9px 12px; margin:-6px 0 16px; font-size:14px; }
@@ -169,7 +214,7 @@
     </div>
     <div>
       <div class="brand">睿康好野人eHR</div>
-      <div class="brand-sub">好牧人藥局・同仁打卡</div>
+      <div class="brand-sub">好牧人藥局・打卡、班表、申請</div>
     </div>
     <img class="avatar hidden" id="avatar" alt="">
   </div>
@@ -213,8 +258,16 @@
   <div class="hidden" id="punchArea">
     <div class="seg" id="seg">
       <button class="on" data-view="punch">打卡</button>
-      <button data-view="schedule">我的班表</button>
+      <button data-view="schedule">班表</button>
+      <button data-view="apply">申請<span class="badge hidden" id="bdApply"></span></button>
+      <button data-view="approve" class="hidden" id="tabApprove">店長<span class="badge hidden" id="bdApprove"></span></button>
     </div>
+
+    <!-- 申請（第 3 階段） -->
+    <div class="hidden" id="applyView"><div class="card loading"><div class="spinner"></div><div class="sub">讀取中…</div></div></div>
+
+    <!-- 店長（第 3 階段） -->
+    <div class="hidden" id="approveView"><div class="card loading"><div class="spinner"></div><div class="sub">讀取中…</div></div></div>
 
     <!-- 我的班表 -->
     <div class="card hidden" id="schedView">
@@ -284,7 +337,7 @@
     </div>
     </div>
   </div>
-  <p class="ver">網頁版本 6</p>
+  <p class="ver">網頁版本 7</p>
 </div>
 
 <!-- 打卡成功 -->
@@ -297,6 +350,14 @@
     <div class="ok-time" id="okTime">--:--</div>
     <div class="ok-sub" id="okSub"></div>
     <button class="btn" style="margin-top:18px" id="okClose">好</button>
+  </div>
+</div>
+
+<!-- 看附件 -->
+<div class="overlay hidden" id="fileOverlay">
+  <div class="ok-box" style="max-width:420px;padding:16px">
+    <div id="fileBody"></div>
+    <button class="btn" style="margin-top:12px" id="fileClose">關閉</button>
   </div>
 </div>
 
@@ -315,7 +376,8 @@ const startView = (() => {
   try {
     const q = new URLSearchParams(location.search);
     const st = q.get('liff.state') || '';
-    return q.get('view') === 'schedule' || /view=schedule/.test(st) ? 'schedule' : 'punch';
+    const v = q.get('view') || ((st.match(/view=(\w+)/) || [])[1]) || '';
+    return ['schedule', 'apply', 'approve'].indexOf(v) >= 0 ? v : 'punch';
   } catch (e) { return 'punch'; }
 })();
 
@@ -393,7 +455,8 @@ async function refresh() {
   show('punchArea', state.state === '已綁定');
   if (state.state === '已綁定') {
     renderPunch();
-    if (startView === 'schedule' && !refresh.done) setView('schedule');
+    renderTabs();
+    if (startView !== 'punch' && !refresh.done) setView(startView === 'approve' && !isManager() ? 'apply' : startView);
     refresh.done = true;
   }
 }
@@ -402,7 +465,11 @@ function setView(v) {
   document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   show('punchView', v === 'punch');
   show('schedView', v === 'schedule');
+  show('applyView', v === 'apply');
+  show('approveView', v === 'approve');
   if (v === 'schedule' && !schedLoaded) loadSchedule();
+  if (v === 'apply') loadApply();
+  if (v === 'approve') loadApprove();
 }
 
 function shiftText(s) {
@@ -656,6 +723,602 @@ $('okClose').onclick = () => show('okOverlay', false);
 $('okOverlay').onclick = e => { if (e.target === $('okOverlay')) show('okOverlay', false); };
 $('reasonCancel').onclick = () => { pending = null; show('reasonCard', false); $('punchMsg').replaceChildren(); };
 setInterval(tick, 10000);
+</script>
+<script>
+/* ===== 第 3 階段：申請、審核、需求表、店長調班 ===== */
+const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+const isManager = () => state && (state.role === '店長' || state.role === '管理員');
+const md = d => d ? (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) : '';
+const errBox = text => el('div', 'msg err', text);
+const okBox = text => el('div', 'msg ok', text);
+const ICON = { '請假': ['假', '#2f6fb5'], '加班': ['加', '#e07a2f'], '忘刷卡': ['卡', '#6b7a8f'], '出差': ['差', '#2a9d74'], '換班': ['換', '#8a5cc7'], '下月需求': ['需', '#c7372f'] };
+const STT = { '待審核': 'wait', '待對方確認': 'wait', '已核准': 'yes', '已退回': 'no', '對方拒絕': 'no', '已撤回': '' };
+
+function renderTabs() {
+  const mgr = isManager();
+  show('tabApprove', mgr);
+  $('seg').style.setProperty('--n', mgr ? 4 : 3);
+  const c = state.counts || {};
+  const b1 = $('bdApply'), b2 = $('bdApprove');
+  b1.textContent = c.confirm || ''; b1.classList.toggle('hidden', !c.confirm);
+  b2.textContent = c.approve || ''; b2.classList.toggle('hidden', !c.approve || !mgr);
+}
+
+function field(label, input, id) {
+  const w = el('div');
+  const l = el('label', '', label);
+  if (id) { input.id = id; l.htmlFor = id; }
+  w.append(l, input);
+  return w;
+}
+function inp(type, value, attrs) { const x = el('input'); x.type = type; if (value != null) x.value = value; Object.assign(x, attrs || {}); return x; }
+function sel(options, value) {
+  const x = el('select');
+  options.forEach(o => { const v = typeof o === 'string' ? o : o.value; const t = typeof o === 'string' ? o : o.text; x.appendChild(Object.assign(el('option'), { value: v, textContent: t })); });
+  if (value != null) x.value = value;
+  return x;
+}
+function area(ph) { const x = el('textarea'); x.rows = 2; x.placeholder = ph || ''; return x; }
+function spinnerCard(text) { const c = el('div', 'card loading'); c.append(el('div', 'spinner'), el('div', 'sub', text || '讀取中…')); return c; }
+
+/* ---------- 申請頁 ---------- */
+let applyData = null;
+async function loadApply(keepMsg) {
+  const box = $('applyView');
+  if (!applyData) box.replaceChildren(spinnerCard());
+  try {
+    const r = await api('reqInit');
+    if (!r.ok) { box.replaceChildren(Object.assign(el('div', 'card'), {}), ); box.firstChild.appendChild(errBox(r.error)); return; }
+    applyData = r;
+    state.counts = state.counts || {};
+    state.counts.confirm = r.toConfirm.length;
+    renderTabs();
+    renderApply(keepMsg);
+  } catch (e) {
+    const c = el('div', 'card'); c.appendChild(errBox(e.message)); box.replaceChildren(c);
+  }
+}
+
+function renderApply(keepMsg) {
+  const d = applyData, box = $('applyView');
+  box.replaceChildren();
+  if (keepMsg) { const c = el('div', 'card'); c.appendChild(okBox(keepMsg)); box.appendChild(c); }
+
+  if (d.toConfirm.length) {
+    const c = el('div', 'card');
+    c.appendChild(el('h2', '', '同事想和你換班'));
+    d.toConfirm.forEach(r => {
+      const it = el('div', 'rq');
+      it.append(el('div', 'rt', r.name + ' 想和你換班'), el('div', 'rw', r.when + (r.reason ? '\n原因：' + r.reason : '')));
+      if (r.checks) it.appendChild(el('div', 'warnbox', r.checks.replace(/；/g, '\n')));
+      const acts = el('div', 'acts');
+      const no = el('button', 'btn ghost', '不同意'), yes = el('button', 'btn', '同意，送店長');
+      no.onclick = () => confirmSwap(r, false, it);
+      yes.onclick = () => confirmSwap(r, true, it);
+      acts.append(no, yes);
+      it.appendChild(acts);
+      c.appendChild(it);
+    });
+    box.appendChild(c);
+  }
+
+  const c = el('div', 'card');
+  c.appendChild(el('h2', '', '我要申請'));
+  const tiles = el('div', 'tiles');
+  ['請假', '加班', '忘刷卡', '出差', '換班', '下月需求'].forEach(t => {
+    const b = el('button', 'tile');
+    const ic = el('span', 'ti', ICON[t][0]); ic.style.background = ICON[t][1];
+    b.append(ic, el('span', '', t));
+    b.onclick = () => openForm(t);
+    tiles.appendChild(b);
+  });
+  c.appendChild(tiles);
+  const bal = el('div', 'bal');
+  const a = d.balances['特休'], b = d.balances['補休'];
+  bal.appendChild(a && a.total != null ? el('span', '', '特休剩 ' + a.remain + ' 小時') : el('span', 'gray', '特休：' + ((a && a.note) || '未設定')));
+  if (b && b.total) bal.appendChild(el('span', '', '補休剩 ' + b.remain + ' 小時'));
+  if (d.forgetCount) bal.appendChild(el('span', d.forgetCount >= d.forgetLimit - 1 ? '' : 'gray', '本月忘刷卡 ' + d.forgetCount + ' 次'));
+  c.appendChild(bal);
+  box.appendChild(c);
+
+  const f = el('div', 'card hidden'); f.id = 'formCard';
+  box.appendChild(f);
+
+  const m = el('div', 'card');
+  m.appendChild(el('h2', '', '我的申請'));
+  if (!d.mine.length) m.appendChild(el('div', 'small', '最近 90 天沒有申請紀錄'));
+  d.mine.forEach(r => m.appendChild(reqItem(r, false)));
+  box.appendChild(m);
+}
+
+function reqItem(r, forMgr) {
+  const it = el('div', 'rq');
+  const r1 = el('div', 'r1');
+  r1.append(el('span', 'rt', (forMgr ? r.name + '・' : '') + r.type + (r.type === '請假' ? '・' + r.item : r.type === '出差' ? '・' + r.item : '')), el('span', 'stt ' + (STT[r.status] || ''), r.status));
+  it.appendChild(r1);
+  const w = [r.when];
+  if (r.hours !== '' && r.type !== '換班' && r.type !== '忘刷卡') w.push(r.hours + ' 小時' + (r.comp ? '，' + r.comp : ''));
+  if (r.type === '換班') w.push('對象：' + r.other);
+  it.appendChild(el('div', 'rw', w.join('　')));
+  const more = [];
+  if (r.reason) more.push('原因：' + r.reason);
+  if (r.lines && r.lines.length) more.push(r.lines.join('\n'));
+  if (r.monthCount) more.push('本月第 ' + r.monthCount + ' 次忘刷卡（計次）');
+  if (r.approver && (r.status === '已核准' || r.status === '已退回')) more.push(r.approver + r.status.slice(1) + (r.comment ? '：' + r.comment : ''));
+  if (r.status === '對方拒絕' && r.result) more.push(r.other + '：' + r.result);
+  if (forMgr && r.sentAt) more.push('送出 ' + r.sentAt + (forMgr ? '・' + r.home : ''));
+  if (more.length) it.appendChild(el('div', 'rm', more.join('\n')));
+  if (r.checks && (forMgr || r.status === '待審核')) it.appendChild(el('div', 'warnbox', r.checks.replace(/；/g, '\n')));
+  if (r.hasFile) { const fb = el('button', 'linkbtn', '看附件'); fb.onclick = () => viewFile(r.id, fb); it.appendChild(fb); }
+  if (!forMgr && (r.status === '待審核' || r.status === '待對方確認')) {
+    const cb = el('button', 'linkbtn', '撤回這張單');
+    cb.style.color = 'var(--red)';
+    cb.onclick = async () => {
+      if (!confirm('確定撤回這張' + r.type + '單？')) return;
+      cb.disabled = true;
+      try { const x = await api('reqCancel', { id: r.id }); if (!x.ok) { it.appendChild(errBox(x.error)); cb.disabled = false; return; } loadApply('已撤回'); }
+      catch (e) { it.appendChild(errBox(e.message)); cb.disabled = false; }
+    };
+    it.appendChild(cb);
+  }
+  return it;
+}
+
+async function confirmSwap(r, accept, it) {
+  let comment = '';
+  if (!accept) { comment = prompt('不同意的原因（可留空）') || ''; }
+  it.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const x = await api('reqConfirm', { id: r.id, accept, comment });
+    if (!x.ok) { it.appendChild(errBox(x.error)); return; }
+    loadApply(accept ? '已同意，等店長核准' : '已回覆不同意');
+  } catch (e) { it.appendChild(errBox(e.message)); it.querySelectorAll('button').forEach(b => b.disabled = false); }
+}
+
+async function viewFile(id, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api('reqFile', { id });
+    if (!r.ok) { btn.after(errBox(r.error)); return; }
+    const body = $('fileBody'); body.replaceChildren();
+    if (/^image\//.test(r.mime)) body.appendChild(Object.assign(el('img', 'imgview'), { src: 'data:' + r.mime + ';base64,' + r.data, alt: '附件' }));
+    else {
+      const bin = atob(r.data), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([arr], { type: r.mime }));
+      const a = el('a', 'btn', '打開 PDF'); a.href = url; a.target = '_blank'; a.style.display = 'block'; a.style.textDecoration = 'none';
+      body.appendChild(a);
+    }
+    show('fileOverlay');
+  } catch (e) { btn.after(errBox(e.message)); }
+  finally { btn.disabled = false; }
+}
+
+/* ---------- 申請表單 ---------- */
+function openForm(type) {
+  const f = $('formCard');
+  f.replaceChildren();
+  show('formCard');
+  const d = applyData;
+  const close = el('button', 'btn ghost', '取消');
+  close.onclick = () => { show('formCard', false); };
+  if (type === '下月需求') { needsForm(f, close); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+
+  f.appendChild(el('h1', '', type + '申請'));
+  const F = {};
+  const body = el('div');
+  const tomorrow = addDay(d.today, 1);
+  if (type === '請假') {
+    F.leaveType = sel(d.leaveTypes.map(x => x.name));
+    const note = el('div', 'small');
+    const showNote = () => {
+      const lt = d.leaveTypes.find(x => x.name === F.leaveType.value) || {};
+      const bal = d.balances[lt.name];
+      note.textContent = [lt.pay ? '薪資：' + lt.pay : '', '最小單位 ' + lt.unit + ' 小時', bal && bal.total != null ? '剩 ' + bal.remain + ' 小時（' + bal.period + '）' : bal && bal.note ? bal.note : '', lt.proof ? '需附：' + lt.proofNote : '', lt.note].filter(Boolean).join('・');
+      fileBox.classList.toggle('hidden', !lt.proof);
+    };
+    body.append(field('假別', F.leaveType, 'fLeave'), note);
+    spanFields(body, F, tomorrow);
+    F.reason = area('例如：家裡有事、看診');
+    body.appendChild(field('原因', F.reason, 'fReason'));
+    var fileBox = fileField(F);
+    body.appendChild(fileBox);
+    F.leaveType.onchange = () => { showNote(); resetPreview(); };
+    setTimeout(showNote);
+  } else if (type === '加班') {
+    F.date = inp('date', d.today, { min: addDay(d.today, -1) });
+    const r2 = el('div', 'row2');
+    F.startTime = inp('time', ''); F.endTime = inp('time', '');
+    r2.append(field('開始', F.startTime, 'fS'), field('結束', F.endTime, 'fE'));
+    F.comp = sel([{ value: '', text: '請選擇' }, '補休', '加班費']);
+    F.reason = area('例如：盤點、臨時交辦');
+    body.append(field('加班日期', F.date, 'fD'), r2, field('補休或加班費', F.comp, 'fC'), field('原因', F.reason, 'fR'),
+      el('div', 'small', '預知要加班請先申請；臨時交辦最晚隔天補單。下班後 30 分鐘是休息，之後才算加班；時數也會扣掉和排班重疊的部分。'));
+  } else if (type === '忘刷卡') {
+    F.date = inp('date', d.today, { max: d.today });
+    F.punchType = sel(['上班', '下班']);
+    F.time = inp('time', '');
+    const r2 = el('div', 'row2'); r2.append(field('補哪一筆', F.punchType, 'fT'), field('實際時間', F.time, 'fTm'));
+    F.location = sel(d.locations, d.me.home);
+    F.reason = sel([{ value: '', text: '請選擇' }].concat(d.forgetReasons));
+    F.note = area('選「其他」請寫說明');
+    body.append(field('日期', F.date, 'fD'), r2, field('地點', F.location, 'fL'), field('原因', F.reason, 'fR'), field('補充說明', F.note, 'fN'),
+      el('div', 'small', '忘刷卡要在 3 天內送單。系統故障、停電、新進第一天不計次；本月目前 ' + d.forgetCount + ' 次，滿 ' + d.forgetLimit + ' 次依辦法申誡。'));
+  } else if (type === '出差') {
+    F.place = inp('text', '', { placeholder: '例如：衛生局、廠商' });
+    body.appendChild(field('地點', F.place, 'fP'));
+    spanFields(body, F, tomorrow);
+    F.reason = area('事由');
+    body.append(field('事由', F.reason, 'fR'), el('div', 'small', '出差期間不用打卡，出勤日報不會列遲到或沒打卡。'));
+  } else if (type === '換班') {
+    if (!d.colleagues.length) { f.append(el('h1', '', '換班申請'), el('div', 'sub', '同店沒有其他同仁可以換班。'), close); return; }
+    F.otherEmpId = sel([{ value: '', text: '請選擇' }].concat(d.colleagues.map(c => ({ value: c.empId, text: c.name }))));
+    F.date = inp('date', addDay(d.today, 3), { min: addDay(d.today, 3) });
+    F.otherDate = inp('date', '', { min: addDay(d.today, 3) });
+    F.reason = area('原因');
+    body.append(field('和誰換', F.otherEmpId, 'fO'), field('我要換掉的那天', F.date, 'fD'),
+      field('對方的哪一天（同一天互換就留空）', F.otherDate, 'fOD'), field('原因', F.reason, 'fR'),
+      el('div', 'small', '最晚異動日前 3 天送。送出後要對方在 LINE 同意，再由店長核准，核准後班表自動對調。'));
+  }
+  f.appendChild(body);
+  const pv = el('div'); pv.id = 'pvBox';
+  const msgBox = el('div'); msgBox.id = 'formMsg';
+  const check = el('button', 'btn', '看時數與檢查');
+  const go = el('button', 'btn hidden', '確認送出');
+  const btns = el('div', 'two'); btns.style.marginTop = '16px';
+  btns.append(close, check);
+  f.append(pv, msgBox, btns, go);
+  function resetPreview() { pv.replaceChildren(); go.classList.add('hidden'); check.classList.remove('hidden'); msgBox.replaceChildren(); }
+  body.addEventListener('input', resetPreview);
+  body.addEventListener('change', resetPreview);
+  const collect = async () => {
+    const o = { type };
+    Object.keys(F).forEach(k => {
+      if (k === 'file') return;
+      const x = F[k];
+      o[k] = x.type === 'checkbox' ? x.checked : x.value.trim();
+    });
+    if (o.otherDate === '') delete o.otherDate;
+    return o;
+  };
+  check.onclick = async () => {
+    check.disabled = true; msgBox.replaceChildren(okBox('檢查中…'));
+    try {
+      const o = await collect(); o.dry = true;
+      const r = await api('reqSubmit', o);
+      msgBox.replaceChildren();
+      renderPreview(pv, r.preview, r.ok ? '' : (r.preview ? '' : r.error));
+      if (r.ok) { go.classList.remove('hidden'); check.classList.add('hidden'); }
+      else if (!r.preview) msgBox.appendChild(errBox(r.error));
+      pv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) { msgBox.replaceChildren(errBox(e.message)); }
+    finally { check.disabled = false; }
+  };
+  go.onclick = async () => {
+    go.disabled = true; msgBox.replaceChildren(okBox('送出中…'));
+    try {
+      const o = await collect();
+      if (F.file && F.file.files[0]) {
+        msgBox.replaceChildren(okBox('處理附件中…'));
+        o.file = await readFile(F.file.files[0]);
+      }
+      const r = await api('reqSubmit', o);
+      if (!r.ok) { msgBox.replaceChildren(); renderPreview(pv, r.preview, r.error); go.classList.add('hidden'); check.classList.remove('hidden'); return; }
+      show('formCard', false);
+      await loadApply(r.status === '待對方確認' ? '已送出，等對方在 LINE 同意後再送店長' : '已送出，等主管核准');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) { msgBox.replaceChildren(errBox(e.message)); }
+    finally { go.disabled = false; }
+  };
+  f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function spanFields(body, F, def) {
+  F.allDay = inp('checkbox'); F.allDay.checked = true;
+  const ck = el('label', 'check'); ck.append(F.allDay, el('span', '', '整天（依班表）'));
+  F.startDate = inp('date', def);
+  F.endDate = inp('date', def);
+  const r1 = el('div', 'row2'); r1.append(field('開始日期', F.startDate, 'fSD'), field('結束日期', F.endDate, 'fED'));
+  F.startTime = inp('time', ''); F.endTime = inp('time', '');
+  const r2 = el('div', 'row2 hidden'); r2.append(field('開始時間', F.startTime, 'fST'), field('結束時間', F.endTime, 'fET'));
+  F.allDay.onchange = () => r2.classList.toggle('hidden', F.allDay.checked);
+  F.startDate.addEventListener('change', () => { if (!F.endDate.value || F.endDate.value < F.startDate.value) F.endDate.value = F.startDate.value; });
+  body.append(ck, r1, r2, el('div', 'small', '不是整天就取消勾選，填開始和結束時間；跨天的話開始時間是第一天、結束時間是最後一天。'));
+}
+
+function fileField(F) {
+  F.file = inp('file', null, { accept: 'image/*,application/pdf' });
+  const w = field('證明（拍照或選檔案，可之後補給店長）', F.file, 'fFile');
+  w.classList.add('hidden');
+  return w;
+}
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    if (file.type === 'application/pdf') {
+      if (file.size > 5 * 1024 * 1024) return reject(new Error('PDF 超過 5MB，請改拍照'));
+      const fr = new FileReader();
+      fr.onload = () => resolve({ mime: 'application/pdf', data: fr.result });
+      fr.onerror = () => reject(new Error('讀不到檔案'));
+      return fr.readAsDataURL(file);
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve({ mime: 'image/jpeg', data: cv.toDataURL('image/jpeg', 0.8) });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('這張照片讀不出來，請換一張或改用截圖')); };
+    img.src = url;
+  });
+}
+
+function renderPreview(pv, p, err) {
+  pv.replaceChildren();
+  if (!p) { if (err) pv.appendChild(errBox(err)); return; }
+  const b = el('div', 'preview');
+  b.appendChild(el('div', 'pt', p.summary || ''));
+  if (p.lines && p.lines.length) b.appendChild(el('div', 'pl', p.lines.join('\n')));
+  if (p.warnings && p.warnings.length) b.appendChild(el('div', 'warnbox', '提醒：\n' + p.warnings.join('\n')));
+  if (p.blocks && p.blocks.length) b.appendChild(el('div', 'blockbox', '不能送出：\n' + p.blocks.join('\n')));
+  pv.appendChild(b);
+}
+
+function addDay(ds, n) {
+  const p = ds.split('-').map(Number);
+  const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+}
+
+/* ---------- 下月需求表 ---------- */
+function needsForm(f, close) {
+  const n = applyData.needs;
+  const y = +n.month.slice(0, 4), m = +n.month.slice(5);
+  f.appendChild(el('h1', '', m + ' 月排班需求'));
+  f.appendChild(el('div', 'sub', n.open
+    ? '每月 ' + n.cutoff + ' 日前可以填或改，最多指定 ' + n.max + ' 天。店長排班時參考，不保證都能排到。'
+    : '已過 ' + n.cutoff + ' 日，不能再改。有需要請直接找店長。'));
+  if (n.blocked.length) f.appendChild(el('div', 'warnbox', '管制期（不開放指定休假）：' + n.blocked.map(b => md(b.date) + (b.note ? ' ' + b.note : '')).join('、')));
+  const list = el('div');
+  const last = n.month + '-' + pad2(new Date(Date.UTC(y, m, 0)).getUTCDate());
+  const addRow = it => {
+    const r = el('div', 'need');
+    const d = inp('date', it ? it.date : '', { min: n.month + '-01', max: last, disabled: !n.open });
+    const k = sel(n.kinds, it ? it.kind : '休假'); k.disabled = !n.open;
+    const x = el('button', 'x', '×'); x.disabled = !n.open;
+    x.onclick = () => { r.remove(); count(); };
+    r.append(d, k, x);
+    r._get = () => ({ date: d.value, kind: k.value });
+    list.appendChild(r);
+  };
+  n.items.forEach(addRow);
+  if (!n.items.length && n.open) addRow();
+  f.appendChild(list);
+  const add = el('button', 'linkbtn', '＋ 再加一天');
+  const count = () => { add.classList.toggle('hidden', !n.open || list.children.length >= n.max); };
+  add.onclick = () => { addRow(); count(); };
+  count();
+  f.appendChild(add);
+  const box = el('div');
+  f.appendChild(box);
+  const save = el('button', 'btn', '儲存需求');
+  const btns = el('div', 'two'); btns.style.marginTop = '12px';
+  btns.append(close, save);
+  if (!n.open) save.disabled = true;
+  f.appendChild(btns);
+  save.onclick = async () => {
+    save.disabled = true; box.replaceChildren(okBox('儲存中…'));
+    try {
+      const items = Array.from(list.children).map(r => r._get()).filter(x => x.date);
+      const r = await api('needsSave', { month: n.month, items });
+      if (!r.ok) { box.replaceChildren(errBox(r.error)); return; }
+      show('formCard', false);
+      await loadApply('已儲存 ' + m + ' 月需求 ' + r.count + ' 天');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) { box.replaceChildren(errBox(e.message)); }
+    finally { save.disabled = false; }
+  };
+}
+
+/* ---------- 店長頁 ---------- */
+let mgrTab = 'pending';
+async function loadApprove() {
+  const box = $('approveView');
+  if (!box.dataset.ready) {
+    box.replaceChildren();
+    const sub = el('div', 'subseg'); sub.id = 'mgrSeg';
+    [['pending', '待審核'], ['shift', '調班'], ['needs', '下月需求']].forEach(([k, t]) => {
+      const b = el('button', k === mgrTab ? 'on' : '', t); b.dataset.k = k;
+      b.onclick = () => { mgrTab = k; sub.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k === k)); loadMgrTab(); };
+      sub.appendChild(b);
+    });
+    const body = el('div'); body.id = 'mgrBody';
+    box.append(sub, body);
+    box.dataset.ready = '1';
+  }
+  loadMgrTab();
+}
+
+function loadMgrTab() {
+  if (mgrTab === 'pending') return loadPending();
+  if (mgrTab === 'shift') return loadShiftDay();
+  return loadNeeds();
+}
+
+async function loadPending(note) {
+  const body = $('mgrBody');
+  body.replaceChildren(spinnerCard());
+  try {
+    const r = await api('approvals');
+    if (!r.ok) { body.replaceChildren(Object.assign(el('div', 'card'))); body.firstChild.appendChild(errBox(r.error)); return; }
+    state.counts = state.counts || {};
+    state.counts.approve = r.pending.length;
+    renderTabs();
+    body.replaceChildren();
+    if (note) { const c = el('div', 'card'); c.appendChild(okBox(note)); body.appendChild(c); }
+    const c = el('div', 'card');
+    c.appendChild(el('h2', '', '待審核（' + r.pending.length + '）'));
+    if (!r.pending.length) c.appendChild(el('div', 'small', '目前沒有要審的單'));
+    r.pending.forEach(x => {
+      const it = reqItem(x, true);
+      const acts = el('div', 'acts');
+      const no = el('button', 'btn ghost', '退回'), yes = el('button', 'btn', '核准');
+      const cm = area('意見（退回時必填，同仁看得到）'); cm.style.marginTop = '8px'; cm.style.fontSize = '15px';
+      const mb = el('div');
+      const act = async decision => {
+        if (decision === '退回' && !cm.value.trim()) { mb.replaceChildren(errBox('退回請寫原因')); cm.focus(); return; }
+        no.disabled = yes.disabled = true; mb.replaceChildren(okBox(decision + '中…'));
+        try {
+          const res = await api('approve', { id: x.id, decision, comment: cm.value.trim() });
+          if (!res.ok) { mb.replaceChildren(errBox(res.error)); no.disabled = yes.disabled = false; return; }
+          loadPending(x.name + ' 的' + x.type + '單已' + decision + (res.result ? '：' + res.result : ''));
+        } catch (e) { mb.replaceChildren(errBox(e.message)); no.disabled = yes.disabled = false; }
+      };
+      no.onclick = () => act('退回'); yes.onclick = () => act('核准');
+      acts.append(no, yes);
+      it.append(cm, acts, mb);
+      c.appendChild(it);
+    });
+    body.appendChild(c);
+    if (r.waiting.length) {
+      const w = el('div', 'card');
+      w.appendChild(el('h2', '', '等同仁互相確認的換班'));
+      r.waiting.forEach(x => w.appendChild(reqItem(x, true)));
+      body.appendChild(w);
+    }
+    if (r.done.length) {
+      const d = el('div', 'card');
+      d.appendChild(el('h2', '', '最近處理過的'));
+      r.done.forEach(x => d.appendChild(reqItem(x, true)));
+      body.appendChild(d);
+    }
+  } catch (e) { const c = el('div', 'card'); c.appendChild(errBox(e.message)); body.replaceChildren(c); }
+}
+
+let shiftQ = {};
+async function loadShiftDay(note) {
+  const body = $('mgrBody');
+  body.replaceChildren(spinnerCard());
+  try {
+    const r = await api('mgrDay', shiftQ);
+    if (!r.ok) { const c = el('div', 'card'); c.appendChild(errBox(r.error)); body.replaceChildren(c); return; }
+    shiftQ = { store: r.store, date: r.date };
+    body.replaceChildren();
+    if (note) { const c = el('div', 'card'); c.appendChild(okBox(note)); body.appendChild(c); }
+    const c = el('div', 'card');
+    c.appendChild(el('h2', '', '調整某一天的班'));
+    const top = el('div', 'row2');
+    const storeSel = sel(r.stores, r.store);
+    const dateIn = inp('date', r.date, { min: r.minDate });
+    if (r.stores.length > 1) top.appendChild(field('門市', storeSel, 'mStore'));
+    top.appendChild(field('日期', dateIn, 'mDate'));
+    if (r.stores.length === 1) top.appendChild(el('div'));
+    storeSel.onchange = dateIn.onchange = () => { if (!dateIn.value) return; shiftQ = { store: storeSel.value, date: dateIn.value }; loadShiftDay(); };
+    c.appendChild(top);
+    const wd = '日一二三四五六'[new Date(r.date + 'T00:00:00Z').getUTCDay()];
+    c.appendChild(el('div', 'small', r.store + '・' + md(r.date) + '（週' + wd + '）・點同仁調整'));
+    const list = el('div'); list.style.marginTop = '8px';
+    r.staff.forEach(s => {
+      const b = el('button', 'staff');
+      const l = el('div');
+      l.append(el('div', 'nm', s.name), el('div', 'mm', s.shift && s.shift.kind === '上班' ? s.shift.time + (s.shift.away ? '・在' + s.shift.location : '') : (s.manual ? '已在 LINE 調整過' : '')));
+      b.append(l, s.shift ? codeChip(s.shift) : el('span', 'code bad', '無'));
+      b.onclick = () => editShift(r, s, c);
+      list.appendChild(b);
+    });
+    if (!r.staff.length) list.appendChild(el('div', 'small', '這天沒有人'));
+    c.appendChild(list);
+    c.appendChild(el('div', 'small', '在這裡改的班會記在「班表修改紀錄」。重新匯入同月份的 Excel 班表會蓋掉這些修改，匯入前系統會提醒。'));
+    body.appendChild(c);
+  } catch (e) { const c = el('div', 'card'); c.appendChild(errBox(e.message)); body.replaceChildren(c); }
+}
+
+function editShift(day, s, anchor) {
+  let f = $('shiftEdit');
+  if (f) f.remove();
+  f = el('div', 'card'); f.id = 'shiftEdit';
+  anchor.after(f);
+  f.appendChild(el('h1', '', s.name + ' ' + md(day.date) + ' 改成'));
+  f.appendChild(el('div', 'sub', '原本：' + s.label + (s.shift && s.shift.kind === '上班' && s.shift.time ? ' ' + s.shift.time : '')));
+  const opts = [];
+  const locs = Array.from(new Set(day.options.map(o => o.loc)));
+  locs.sort((a, b) => (a === day.store ? -1 : b === day.store ? 1 : 0));
+  locs.forEach(loc => day.options.filter(o => o.loc === loc).forEach(o => opts.push({ value: '上班|' + o.loc + '|' + o.code, text: (o.loc === day.store ? '' : o.loc + ' ') + o.code + ' 班 ' + o.time })));
+  opts.push({ value: '休息日', text: '休（休息日）' }, { value: '例假', text: '例假' });
+  const pick = sel([{ value: '', text: '請選擇' }].concat(opts));
+  const reason = area('例如：人力調整、同仁臨時請託');
+  f.append(field('新的班', pick, 'eNew'), field('原因（同仁會看到）', reason, 'eWhy'));
+  const pv = el('div'), mb = el('div');
+  const cancel = el('button', 'btn ghost', '取消'), check = el('button', 'btn', '檢查'), go = el('button', 'btn hidden', '確認修改');
+  const btns = el('div', 'two'); btns.style.marginTop = '14px'; btns.append(cancel, check);
+  f.append(pv, mb, btns, go);
+  const payload = () => {
+    const v = pick.value.split('|');
+    return v[0] === '上班' ? { kind: '上班', loc: v[1], code: v[2] } : { kind: v[0] };
+  };
+  const reset = () => { pv.replaceChildren(); go.classList.add('hidden'); check.classList.remove('hidden'); mb.replaceChildren(); };
+  pick.onchange = reset;
+  cancel.onclick = () => f.remove();
+  check.onclick = async () => {
+    if (!pick.value) { mb.replaceChildren(errBox('請選新的班')); return; }
+    check.disabled = true;
+    try {
+      const r = await api('mgrSetShift', Object.assign({ store: day.store, date: day.date, empId: s.empId, reason: reason.value.trim(), dry: true }, payload()));
+      if (!r.ok) { mb.replaceChildren(errBox(r.error)); return; }
+      renderPreview(pv, { summary: r.preview.summary, warnings: r.preview.warnings });
+      go.classList.remove('hidden'); check.classList.add('hidden');
+    } catch (e) { mb.replaceChildren(errBox(e.message)); }
+    finally { check.disabled = false; }
+  };
+  go.onclick = async () => {
+    go.disabled = true;
+    try {
+      const r = await api('mgrSetShift', Object.assign({ store: day.store, date: day.date, empId: s.empId, reason: reason.value.trim() }, payload()));
+      if (!r.ok) { mb.replaceChildren(errBox(r.error)); return; }
+      schedLoaded = false;
+      loadShiftDay('已修改：' + r.summary);
+    } catch (e) { mb.replaceChildren(errBox(e.message)); }
+    finally { go.disabled = false; }
+  };
+  f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+let needsQ = {};
+async function loadNeeds() {
+  const body = $('mgrBody');
+  body.replaceChildren(spinnerCard());
+  try {
+    const r = await api('needsView', needsQ);
+    if (!r.ok) { const c = el('div', 'card'); c.appendChild(errBox(r.error)); body.replaceChildren(c); return; }
+    needsQ = { store: r.store, month: r.month };
+    body.replaceChildren();
+    const c = el('div', 'card');
+    const m = +r.month.slice(5);
+    c.appendChild(el('h2', '', r.store + ' ' + m + ' 月排班需求'));
+    if (r.stores.length > 1) {
+      const s = sel(r.stores, r.store);
+      s.onchange = () => { needsQ = { store: s.value, month: r.month }; loadNeeds(); };
+      c.appendChild(field('門市', s, 'nStore'));
+    }
+    c.appendChild(el('div', 'small', r.people.length + ' 人填寫・每月 ' + r.cutoff + ' 日截止' + (r.people.length ? '：' + r.people.join('、') : '')));
+    if (r.blocked.length) c.appendChild(el('div', 'warnbox', '管制期：' + r.blocked.map(b => md(b.date)).join('、') + '（在「管制期」分頁設定）'));
+    if (!r.days.length) c.appendChild(el('div', 'small', '還沒有人填'));
+    r.days.forEach(d => {
+      const x = el('div', 'nd' + (d.clash ? ' clash' : ''));
+      x.append(el('b', '', md(d.date) + '（' + d.wd + '）'), document.createTextNode('　' + d.list.map(p => p.name + ' ' + p.kind).join('、') + (d.clash ? '　⚠ 多人想休' : '')));
+      c.appendChild(x);
+    });
+    body.appendChild(c);
+  } catch (e) { const c = el('div', 'card'); c.appendChild(errBox(e.message)); body.replaceChildren(c); }
+}
+
+$('fileClose').onclick = () => show('fileOverlay', false);
+$('fileOverlay').onclick = e => { if (e.target === $('fileOverlay')) show('fileOverlay', false); };
+
 main();
 </script>
 </body>
