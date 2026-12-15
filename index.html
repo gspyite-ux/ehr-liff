@@ -132,21 +132,30 @@
   .code.leave { background:var(--warn-bg); color:var(--warn); }
   .code.bad { background:var(--red-soft); color:var(--red); }
 
-  /* 我的班表 */
-  .month { font-size:15px; font-weight:800; margin:4px 0 8px; }
-  .days { list-style:none; padding:0; margin:0 0 18px; }
-  .days li { display:flex; align-items:center; gap:12px; padding:10px 6px; border-bottom:1px solid var(--line); }
-  .days li:last-child { border-bottom:0; }
-  .days .d { width:46px; flex:none; text-align:center; }
-  .days .d .n { font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1; }
-  .days .d .w { font-size:12px; color:var(--muted); }
-  .days .d.sun .w, .days .d.sat .w { color:var(--red); }
-  .days .info { flex:1; min-width:0; }
-  .days .t1 { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
-  .days .t2 { font-size:12.5px; color:var(--muted); margin-top:2px; }
-  .days li.past { opacity:.5; }
-  .days li.today { background:var(--brand-soft); border-radius:12px; border-bottom-color:transparent; }
-  .days li.rest .t1 { color:var(--muted); font-weight:600; }
+  /* 我的班表：月曆 */
+  .cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .cal-title { font-size:17px; font-weight:800; }
+  .cal-nav { width:38px; height:38px; border-radius:12px; background:#f3f6f5; color:var(--ink); font-size:20px; font-weight:700; display:grid; place-items:center; }
+  .cal-nav:disabled { opacity:.25; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal .wh { text-align:center; font-size:12px; font-weight:700; color:var(--muted); padding:2px 0 4px; }
+  .cal .wh.we { color:var(--red); }
+  .cal .cell { background:#f8faf9; border:1.5px solid transparent; border-radius:10px; min-height:62px; padding:4px 2px 5px; display:flex; flex-direction:column; align-items:center; gap:3px; color:var(--ink); font-family:inherit; }
+  .cal .cell.blank { background:transparent; }
+  .cal .cell .n { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2; }
+  .cal .cell.we .n { color:var(--red); }
+  .cal .cell .code { font-size:11.5px; padding:1px 5px; border-radius:6px; max-width:100%; overflow:hidden; white-space:nowrap; }
+  .cal .cell .st { font-size:10.5px; color:var(--muted); font-variant-numeric:tabular-nums; letter-spacing:-.2px; }
+  .cal .cell.away .st { color:var(--arrive); font-weight:700; }
+  .cal .cell.past { opacity:.45; }
+  .cal .cell.today { background:var(--brand-soft); }
+  .cal .cell.today .n { color:var(--brand); }
+  .cal .cell.sel { border-color:var(--brand); }
+  .cal-detail { margin-top:14px; background:#f6f8f7; border-radius:14px; padding:12px 14px; }
+  .cal-detail .dd { font-size:13px; color:var(--muted); font-weight:600; }
+  .cal-detail .dt { font-size:20px; font-weight:800; margin-top:3px; font-variant-numeric:tabular-nums; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .cal-detail .dx { font-size:13.5px; color:var(--muted); margin-top:4px; line-height:1.6; }
+  .cal-sum { font-size:13px; color:var(--muted); margin-top:10px; }
 
   .ver { text-align:center; color:#a3aeaa; font-size:12px; margin-top:6px; }
 </style>
@@ -274,7 +283,7 @@
     </div>
     </div>
   </div>
-  <p class="ver">網頁版本 4</p>
+  <p class="ver">網頁版本 5</p>
 </div>
 
 <!-- 打卡成功 -->
@@ -409,48 +418,100 @@ function codeChip(s) {
   return c;
 }
 
+let sched = null, calMonth = '', calSel = '';
+const pad2 = n => (n < 10 ? '0' : '') + n;
+const WD = ['日', '一', '二', '三', '四', '五', '六'];
+function addMonth(m, k) { let y = +m.slice(0, 4), mo = +m.slice(5) + k; while (mo > 12) { mo -= 12; y++; } while (mo < 1) { mo += 12; y--; } return y + '-' + pad2(mo); }
+
 async function loadSchedule() {
   const box = $('schedBody');
   try {
     const r = await api('schedule');
     if (!r.ok) { box.replaceChildren(Object.assign(document.createElement('div'), { className: 'msg err', textContent: r.error })); return; }
     schedLoaded = true;
-    box.replaceChildren();
-    if (!r.days.length) {
-      box.appendChild(Object.assign(document.createElement('div'), { className: 'sub', textContent: '這個月和下個月的班表還沒排好。店長把班表上傳內網後，人資匯入就會出現在這裡。' }));
-      return;
-    }
-    let curMonth = '', ul = null, todayLi = null;
-    r.days.forEach(d => {
-      const m = d.date.slice(0, 7);
-      if (m !== curMonth) {
-        curMonth = m;
-        box.appendChild(Object.assign(document.createElement('div'), { className: 'month', textContent: Number(m.slice(0, 4)) + ' 年 ' + Number(m.slice(5)) + ' 月' }));
-        ul = document.createElement('ul'); ul.className = 'days'; box.appendChild(ul);
-      }
-      const li = document.createElement('li');
-      if (d.date < r.today) li.classList.add('past');
-      if (d.date === r.today) { li.classList.add('today'); todayLi = li; }
-      if (d.kind !== '上班') li.classList.add('rest');
-      const dd = document.createElement('div');
-      dd.className = 'd' + (d.wd === '日' ? ' sun' : d.wd === '六' ? ' sat' : '');
-      dd.append(Object.assign(document.createElement('div'), { className: 'n', textContent: String(Number(d.date.slice(8))) }),
-                Object.assign(document.createElement('div'), { className: 'w', textContent: d.date === r.today ? '今天' : '週' + d.wd }));
-      const info = document.createElement('div'); info.className = 'info';
-      info.appendChild(Object.assign(document.createElement('div'), { className: 't1', textContent: shiftText(d) }));
-      const extra = [];
-      if (d.kind === '上班' && d.away) extra.push('在' + d.location);
-      if (d.kind === '上班' && d.breakTime) extra.push('休息 ' + d.breakTime);
-      if (d.kind === '上班' && d.hours !== '') extra.push(d.hours + ' 小時');
-      if (extra.length) info.appendChild(Object.assign(document.createElement('div'), { className: 't2', textContent: extra.join('・') }));
-      li.append(dd, info, codeChip(d));
-      ul.appendChild(li);
-    });
-    box.appendChild(Object.assign(document.createElement('div'), { className: 'small', textContent: '班表以店長上傳內網的為準；有異動請問店長。' }));
-    if (todayLi) try { todayLi.scrollIntoView({ block: 'center' }); } catch (e) {}
+    sched = { today: r.today, byDate: {}, months: [r.today.slice(0, 7), addMonth(r.today.slice(0, 7), 1)] };
+    r.days.forEach(d => { sched.byDate[d.date] = d; });
+    calMonth = sched.months[0];
+    calSel = r.today;
+    renderCal();
   } catch (e) {
     box.replaceChildren(Object.assign(document.createElement('div'), { className: 'msg err', textContent: e.message }));
   }
+}
+
+function renderCal() {
+  const box = $('schedBody');
+  box.replaceChildren();
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+  const y = +calMonth.slice(0, 4), m = +calMonth.slice(5);
+  const idx = sched.months.indexOf(calMonth);
+
+  const head = el('div', 'cal-head');
+  const prev = el('button', 'cal-nav', '‹'), next = el('button', 'cal-nav', '›');
+  prev.setAttribute('aria-label', '上個月'); next.setAttribute('aria-label', '下個月');
+  prev.disabled = idx <= 0; next.disabled = idx >= sched.months.length - 1;
+  prev.onclick = () => { calMonth = sched.months[idx - 1]; calSel = calMonth === sched.today.slice(0, 7) ? sched.today : calMonth + '-01'; renderCal(); };
+  next.onclick = () => { calMonth = sched.months[idx + 1]; calSel = calMonth + '-01'; renderCal(); };
+  head.append(prev, el('div', 'cal-title', y + ' 年 ' + m + ' 月'), next);
+  box.appendChild(head);
+
+  const grid = el('div', 'cal');
+  WD.forEach((w, i) => grid.appendChild(el('div', 'wh' + (i === 0 || i === 6 ? ' we' : ''), w)));
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  for (let i = 0; i < first; i++) grid.appendChild(el('div', 'cell blank'));
+  let work = 0, hours = 0, withHours = 0, anyDay = false;
+  for (let d = 1; d <= nDays; d++) {
+    const ds = calMonth + '-' + pad2(d), wd = (first + d - 1) % 7, s = sched.byDate[ds];
+    const c = el('button', 'cell');
+    c.dataset.date = ds;
+    if (wd === 0 || wd === 6) c.classList.add('we');
+    if (ds < sched.today) c.classList.add('past');
+    if (ds === sched.today) c.classList.add('today');
+    if (ds === calSel) c.classList.add('sel');
+    c.appendChild(el('span', 'n', String(d)));
+    if (s) {
+      anyDay = true;
+      c.appendChild(codeChip(s));
+      if (s.kind === '上班') {
+        work++;
+        if (s.hours !== '') { hours += Number(s.hours) || 0; withHours++; }
+        if (s.away) c.classList.add('away');
+        const st = (s.time || '').split('–')[0];
+        c.appendChild(el('span', 'st', s.away ? (s.location || '').replace(/店$|睿康/g, '').slice(0, 2) : st));
+      }
+    }
+    c.onclick = () => { calSel = ds; renderCal(); };
+    grid.appendChild(c);
+  }
+  box.appendChild(grid);
+
+  if (!anyDay) {
+    box.appendChild(el('div', 'cal-sum', '這個月的班表還沒排好。店長把班表上傳內網、人資匯入後，就會出現在這裡。'));
+  } else {
+    box.appendChild(el('div', 'cal-sum', '這個月排了 ' + work + ' 天班' + (work && withHours === work ? '，共 ' + Math.round(hours * 10) / 10 + ' 小時' : '') + '。'));
+  }
+
+  // 點選那天的明細
+  const s = sched.byDate[calSel];
+  const det = el('div', 'cal-detail');
+  const sd = +calSel.slice(8), sm = +calSel.slice(5, 7);
+  const swd = WD[new Date(Date.UTC(+calSel.slice(0, 4), sm - 1, sd)).getUTCDay()];
+  det.appendChild(el('div', 'dd', sm + ' 月 ' + sd + ' 日（週' + swd + '）' + (calSel === sched.today ? '・今天' : '')));
+  const dt = el('div', 'dt');
+  if (s) { dt.appendChild(codeChip(s)); dt.appendChild(el('span', '', s.kind === '休' ? '排休' : shiftText(s))); }
+  else dt.appendChild(el('span', '', '沒有排班'));
+  det.appendChild(dt);
+  if (s && s.kind === '上班') {
+    const x = [];
+    x.push('地點：' + (s.location || '未註明') + (s.away ? '（支援）' : ''));
+    if (s.breakTime) x.push('休息：' + s.breakTime);
+    if (s.hours !== '') x.push('工時：' + s.hours + ' 小時');
+    det.appendChild(el('div', 'dx', x.join('\n')));
+    det.lastChild.style.whiteSpace = 'pre-line';
+  }
+  box.appendChild(det);
+  box.appendChild(el('div', 'small', '班表以店長上傳內網的為準；有異動請問店長。'));
 }
 
 const TYPE_CLS = { '上班': 'in', '下班': 'out', '移點': 'move', '抵達': 'arrive' };
