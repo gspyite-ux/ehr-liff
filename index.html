@@ -117,6 +117,37 @@
   @keyframes fade { from { opacity:0; } }
   @keyframes pop { from { transform:scale(.85); opacity:0; } }
 
+  /* 分頁 */
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#fff; border-radius:16px; padding:4px; margin-bottom:14px; box-shadow:0 6px 20px rgba(22,60,45,.08); }
+  .seg button { background:transparent; color:var(--muted); font-size:15.5px; font-weight:700; padding:11px 4px; border-radius:12px; }
+  .seg button.on { background:var(--brand); color:#fff; }
+
+  /* 今天的班 */
+  .shift { display:flex; align-items:center; gap:8px; justify-content:center; flex-wrap:wrap; background:#f6f8f7; border-radius:12px; padding:9px 12px; margin:-6px 0 16px; font-size:14px; }
+  .shift b { font-variant-numeric:tabular-nums; }
+  .shift.away { background:#eef4fb; color:var(--arrive); }
+  .shift.rest { color:var(--muted); }
+  .code { font-size:12px; font-weight:800; padding:2px 8px; border-radius:7px; background:var(--brand-soft); color:var(--brand); }
+  .code.rest { background:#eef1f0; color:var(--muted); }
+  .code.leave { background:var(--warn-bg); color:var(--warn); }
+  .code.bad { background:var(--red-soft); color:var(--red); }
+
+  /* 我的班表 */
+  .month { font-size:15px; font-weight:800; margin:4px 0 8px; }
+  .days { list-style:none; padding:0; margin:0 0 18px; }
+  .days li { display:flex; align-items:center; gap:12px; padding:10px 6px; border-bottom:1px solid var(--line); }
+  .days li:last-child { border-bottom:0; }
+  .days .d { width:46px; flex:none; text-align:center; }
+  .days .d .n { font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .days .d .w { font-size:12px; color:var(--muted); }
+  .days .d.sun .w, .days .d.sat .w { color:var(--red); }
+  .days .info { flex:1; min-width:0; }
+  .days .t1 { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .days .t2 { font-size:12.5px; color:var(--muted); margin-top:2px; }
+  .days li.past { opacity:.5; }
+  .days li.today { background:var(--brand-soft); border-radius:12px; border-bottom-color:transparent; }
+  .days li.rest .t1 { color:var(--muted); font-weight:600; }
+
   .ver { text-align:center; color:#a3aeaa; font-size:12px; margin-top:6px; }
 </style>
 </head>
@@ -170,6 +201,17 @@
 
   <!-- 打卡 -->
   <div class="hidden" id="punchArea">
+    <div class="seg" id="seg">
+      <button class="on" data-view="punch">打卡</button>
+      <button data-view="schedule">我的班表</button>
+    </div>
+
+    <!-- 我的班表 -->
+    <div class="card hidden" id="schedView">
+      <div id="schedBody"><div class="loading"><div class="spinner"></div><div class="sub">讀取班表…</div></div></div>
+    </div>
+
+    <div id="punchView">
     <div class="card">
       <div class="who-row">
         <div>
@@ -180,6 +222,7 @@
       </div>
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="today"></div>
+      <div class="shift hidden" id="shiftLine"></div>
 
       <button class="big t-in" id="mainBtn" data-type="上班">
         <span class="spin"></span>
@@ -229,8 +272,9 @@
       <h2>今天的打卡</h2>
       <ul class="tl" id="todayList"><li class="empty">還沒有紀錄</li></ul>
     </div>
+    </div>
   </div>
-  <p class="ver">網頁版本 3</p>
+  <p class="ver">網頁版本 4</p>
 </div>
 
 <!-- 打卡成功 -->
@@ -255,6 +299,15 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbxh8yv2u-EXhRISNcE-DPxW
 let idToken = '';
 let state = null;
 let pending = null; // 等待選原因的打卡
+let schedLoaded = false;
+// 從 LINE 選單「我的班表」開啟時直接顯示班表：網址帶 ?view=schedule（LIFF 會先放在 liff.state 裡）
+const startView = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    const st = q.get('liff.state') || '';
+    return q.get('view') === 'schedule' || /view=schedule/.test(st) ? 'schedule' : 'punch';
+  } catch (e) { return 'punch'; }
+})();
 
 const $ = id => document.getElementById(id);
 const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
@@ -328,7 +381,76 @@ async function refresh() {
   show('waitCard', state.state === '待核准' || state.state === '停用');
   if (state.state === '停用') { $('waitTitle').textContent = '帳號已停用'; $('waitText').textContent = '請找人資確認。'; }
   show('punchArea', state.state === '已綁定');
-  if (state.state === '已綁定') renderPunch();
+  if (state.state === '已綁定') {
+    renderPunch();
+    if (startView === 'schedule' && !refresh.done) setView('schedule');
+    refresh.done = true;
+  }
+}
+
+function setView(v) {
+  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  show('punchView', v === 'punch');
+  show('schedView', v === 'schedule');
+  if (v === 'schedule' && !schedLoaded) loadSchedule();
+}
+
+function shiftText(s) {
+  if (!s) return '';
+  if (s.kind === '上班') return s.time || s.code;
+  if (s.kind === '休') return '休';
+  if (s.kind === '休假') return s.leave || '休假';
+  return '班表看不懂，請問店長';
+}
+function codeChip(s) {
+  const c = document.createElement('span');
+  c.className = 'code' + (s.kind === '休' ? ' rest' : s.kind === '休假' ? ' leave' : s.kind === '上班' ? '' : ' bad');
+  c.textContent = s.kind === '上班' ? (s.code === '自訂' ? '班' : s.code) : s.kind === '休' ? '休' : s.kind === '休假' ? (s.leave || '假').slice(0, 2) : '?';
+  return c;
+}
+
+async function loadSchedule() {
+  const box = $('schedBody');
+  try {
+    const r = await api('schedule');
+    if (!r.ok) { box.replaceChildren(Object.assign(document.createElement('div'), { className: 'msg err', textContent: r.error })); return; }
+    schedLoaded = true;
+    box.replaceChildren();
+    if (!r.days.length) {
+      box.appendChild(Object.assign(document.createElement('div'), { className: 'sub', textContent: '這個月和下個月的班表還沒排好。店長把班表上傳內網後，人資匯入就會出現在這裡。' }));
+      return;
+    }
+    let curMonth = '', ul = null, todayLi = null;
+    r.days.forEach(d => {
+      const m = d.date.slice(0, 7);
+      if (m !== curMonth) {
+        curMonth = m;
+        box.appendChild(Object.assign(document.createElement('div'), { className: 'month', textContent: Number(m.slice(0, 4)) + ' 年 ' + Number(m.slice(5)) + ' 月' }));
+        ul = document.createElement('ul'); ul.className = 'days'; box.appendChild(ul);
+      }
+      const li = document.createElement('li');
+      if (d.date < r.today) li.classList.add('past');
+      if (d.date === r.today) { li.classList.add('today'); todayLi = li; }
+      if (d.kind !== '上班') li.classList.add('rest');
+      const dd = document.createElement('div');
+      dd.className = 'd' + (d.wd === '日' ? ' sun' : d.wd === '六' ? ' sat' : '');
+      dd.append(Object.assign(document.createElement('div'), { className: 'n', textContent: String(Number(d.date.slice(8))) }),
+                Object.assign(document.createElement('div'), { className: 'w', textContent: d.date === r.today ? '今天' : '週' + d.wd }));
+      const info = document.createElement('div'); info.className = 'info';
+      info.appendChild(Object.assign(document.createElement('div'), { className: 't1', textContent: shiftText(d) }));
+      const extra = [];
+      if (d.kind === '上班' && d.away) extra.push('在' + d.location);
+      if (d.kind === '上班' && d.breakTime) extra.push('休息 ' + d.breakTime);
+      if (d.kind === '上班' && d.hours !== '') extra.push(d.hours + ' 小時');
+      if (extra.length) info.appendChild(Object.assign(document.createElement('div'), { className: 't2', textContent: extra.join('・') }));
+      li.append(dd, info, codeChip(d));
+      ul.appendChild(li);
+    });
+    box.appendChild(Object.assign(document.createElement('div'), { className: 'small', textContent: '班表以店長上傳內網的為準；有異動請問店長。' }));
+    if (todayLi) try { todayLi.scrollIntoView({ block: 'center' }); } catch (e) {}
+  } catch (e) {
+    box.replaceChildren(Object.assign(document.createElement('div'), { className: 'msg err', textContent: e.message }));
+  }
 }
 
 const TYPE_CLS = { '上班': 'in', '下班': 'out', '移點': 'move', '抵達': 'arrive' };
@@ -347,6 +469,16 @@ function renderPunch() {
   btn.querySelector('.lbl').textContent = main + '打卡';
   btn.dataset.type = main;
   btn.className = 'big t-' + (TYPE_CLS[main] || 'in');
+  const sl = $('shiftLine'), s = state.shiftToday;
+  if (s) {
+    sl.replaceChildren();
+    sl.className = 'shift' + (s.kind === '上班' && s.away ? ' away' : s.kind !== '上班' ? ' rest' : '');
+    const t = document.createElement('span'); t.textContent = '今天的班';
+    const b = document.createElement('b'); b.textContent = shiftText(s) + (s.kind === '上班' && s.away ? '・在' + s.location : '');
+    sl.append(t, codeChip(s), b);
+  } else {
+    sl.className = 'shift hidden';
+  }
   $('moveBtn').disabled = !state.working || state.lastType === '移點';
   $('arriveBtn').disabled = state.lastType !== '移點';
   const ul = $('todayList');
@@ -377,7 +509,7 @@ function showOk(r) {
   $('okCircle').className = 'ok-circle c-' + (TYPE_CLS[r.type] || 'in');
   $('okTitle').textContent = r.type + '打卡成功';
   $('okTime').textContent = r.time;
-  $('okSub').textContent = r.location + '・距離 ' + r.distance + ' 公尺' + (r.support ? '\n支援：' + r.reason : '');
+  $('okSub').textContent = r.location + '・距離 ' + r.distance + ' 公尺' + (r.support ? '\n支援：' + r.reason : '') + (r.shiftNote ? '\n' + r.shiftNote : '');
   $('okSub').style.whiteSpace = 'pre-line';
   show('okOverlay');
   clearTimeout(showOk.t);
@@ -456,6 +588,7 @@ $('otherBtn').onclick = () => show('typeCard');
 $('typeCancel').onclick = () => show('typeCard', false);
 document.querySelectorAll('#typeCard [data-type]').forEach(b => b.onclick = () => { show('typeCard', false); punch(b.dataset.type); });
 $('reasonBtn').onclick = () => punch(pending.type, { reason: $('reason').value, note: $('note').value.trim() });
+document.querySelectorAll('#seg button').forEach(b => b.onclick = () => setView(b.dataset.view));
 $('okClose').onclick = () => show('okOverlay', false);
 $('okOverlay').onclick = e => { if (e.target === $('okOverlay')) show('okOverlay', false); };
 $('reasonCancel').onclick = () => { pending = null; show('reasonCard', false); $('punchMsg').replaceChildren(); };
