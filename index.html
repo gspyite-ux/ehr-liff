@@ -3,59 +3,167 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16694d">
 <title>睿康好野人eHR 打卡</title>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
-  :root { --green:#2e7d5b; --light:#e8f3ee; --red:#c0392b; --gray:#666; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,"PingFang TC","Noto Sans TC",Arial,sans-serif; background:#f4f6f5; color:#222; }
-  .wrap { max-width:480px; margin:0 auto; padding:16px; }
-  .card { background:#fff; border-radius:14px; padding:18px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
-  h1 { font-size:18px; margin:0 0 4px; }
-  .sub { color:var(--gray); font-size:14px; }
-  .clock { font-size:52px; font-weight:700; text-align:center; letter-spacing:1px; margin:8px 0 0; }
-  .date { text-align:center; color:var(--gray); }
-  button { font-size:18px; border:0; border-radius:12px; padding:16px; width:100%; cursor:pointer; }
-  .primary { background:var(--green); color:#fff; font-weight:700; font-size:22px; }
-  .secondary { background:var(--light); color:var(--green); }
-  .row { display:flex; gap:10px; margin-top:10px; }
-  .row button { font-size:16px; padding:12px; }
-  button:disabled { opacity:.5; }
-  input, select, textarea { width:100%; font-size:17px; padding:12px; border:1px solid #ccc; border-radius:10px; margin:6px 0 12px; }
-  label { font-size:14px; color:var(--gray); }
-  .msg { padding:12px; border-radius:10px; margin-top:12px; font-size:15px; line-height:1.5; }
-  .ok { background:var(--light); color:var(--green); }
-  .err { background:#fdecea; color:var(--red); }
-  ul { list-style:none; padding:0; margin:0; }
-  li { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #eee; font-size:15px; }
-  li:last-child { border-bottom:0; }
-  .tag { font-size:12px; background:#fff3cd; color:#8a6d00; border-radius:6px; padding:1px 6px; margin-left:6px; }
-  .hidden { display:none; }
-  .small { font-size:13px; color:var(--gray); line-height:1.5; }
+  :root {
+    --brand:#16694d; --brand-2:#2a9d74; --brand-soft:#e6f4ee;
+    --in:#16694d; --out:#e07a2f; --move:#6b7a8f; --arrive:#2f6fb5;
+    --red:#c7372f; --red-soft:#fdecea; --warn-bg:#fff4d6; --warn:#8a6100;
+    --ink:#1d2622; --muted:#6c7a74; --line:#e7ecea; --bg:#f2f5f4;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  .hidden { display:none !important; }
+
+  /* 頂部 */
+  .top { background:linear-gradient(135deg,var(--brand) 0%,var(--brand-2) 100%); color:#fff; padding:calc(18px + env(safe-area-inset-top)) 20px 64px; }
+  .top-inner { max-width:480px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  .logo { width:40px; height:40px; border-radius:12px; background:rgba(255,255,255,.18); display:grid; place-items:center; flex:none; }
+  .brand { font-weight:700; font-size:17px; letter-spacing:.5px; }
+  .brand-sub { font-size:12px; opacity:.85; margin-top:2px; }
+  .avatar { margin-left:auto; width:40px; height:40px; border-radius:50%; border:2px solid rgba(255,255,255,.7); object-fit:cover; background:rgba(255,255,255,.2); }
+
+  .wrap { max-width:480px; margin:-46px auto 0; padding:0 16px 28px; position:relative; }
+  .card { background:#fff; border-radius:20px; padding:20px; margin-bottom:14px; box-shadow:0 6px 20px rgba(22,60,45,.08); }
+  h1 { font-size:19px; margin:0 0 6px; }
+  h2 { font-size:15px; margin:0 0 12px; color:var(--muted); font-weight:600; }
+  .sub { color:var(--muted); font-size:14px; line-height:1.55; }
+  .small { font-size:12.5px; color:var(--muted); line-height:1.6; }
+
+  /* 讀取中 */
+  .loading { display:flex; flex-direction:column; align-items:center; gap:12px; padding:28px 20px; }
+  .spinner { width:34px; height:34px; border-radius:50%; border:3px solid var(--brand-soft); border-top-color:var(--brand); animation:spin .9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* 打卡主卡 */
+  .who-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .who { font-size:18px; font-weight:700; }
+  .where { font-size:13px; color:var(--muted); margin-top:3px; }
+  .pill { font-size:12.5px; font-weight:600; padding:5px 10px; border-radius:999px; background:#eef1f0; color:var(--muted); white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
+  .pill .dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .pill.on { background:var(--brand-soft); color:var(--brand); }
+  .pill.on .dot { animation:pulse 1.6s ease-in-out infinite; }
+  .pill.move { background:#eef1f6; color:var(--move); }
+  @keyframes pulse { 50% { opacity:.3; } }
+
+  .clock { font-size:60px; font-weight:800; text-align:center; letter-spacing:2px; margin:18px 0 0; font-variant-numeric:tabular-nums; }
+  .date { text-align:center; color:var(--muted); font-size:14px; margin-bottom:18px; }
+
+  button { font-family:inherit; border:0; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  .big { width:100%; border-radius:18px; padding:20px 16px; color:#fff; font-size:22px; font-weight:800; letter-spacing:1px;
+         display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 8px 18px rgba(0,0,0,.14); transition:transform .08s; }
+  .big:active:not(:disabled) { transform:scale(.98); }
+  .big.t-in { background:linear-gradient(135deg,#16694d,#2a9d74); }
+  .big.t-out { background:linear-gradient(135deg,#d9692a,#f0954a); }
+  .big.t-arrive { background:linear-gradient(135deg,#2f6fb5,#4f8fd6); }
+  .big.t-move { background:linear-gradient(135deg,#56657a,#7a8a9f); }
+  .big .spin { width:20px; height:20px; border-radius:50%; border:3px solid rgba(255,255,255,.4); border-top-color:#fff; animation:spin .8s linear infinite; display:none; }
+  .big.busy .spin { display:block; }
+  .big.busy svg { display:none; }
+
+  .chips { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .chip { background:#f3f6f5; color:var(--ink); border-radius:14px; padding:11px 4px; font-size:13.5px; font-weight:600;
+          display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .chip svg { color:var(--brand); }
+
+  .btn { width:100%; border-radius:14px; padding:15px; font-size:17px; font-weight:700; background:var(--brand); color:#fff; }
+  .btn.ghost { background:#f3f6f5; color:var(--ink); font-weight:600; margin-top:8px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
+  .two .btn { margin:0; }
+
+  /* 表單 */
+  label { display:block; font-size:13px; color:var(--muted); font-weight:600; margin:14px 0 6px; }
+  input, select, textarea { width:100%; font-family:inherit; font-size:17px; padding:13px 14px; border:1.5px solid var(--line); border-radius:12px; background:#fafcfb; outline:none; }
+  input:focus, select:focus, textarea:focus { border-color:var(--brand-2); background:#fff; }
+  form .btn { margin-top:18px; }
+
+  .hero-icon { width:56px; height:56px; border-radius:18px; background:var(--brand-soft); color:var(--brand); display:grid; place-items:center; margin-bottom:12px; }
+  .hero-icon.wait { background:var(--warn-bg); color:var(--warn); }
+  .privacy { display:flex; gap:8px; background:#f6f8f7; border-radius:12px; padding:10px 12px; margin-top:16px; }
+  .privacy svg { flex:none; color:var(--muted); margin-top:2px; }
+
+  /* 訊息 */
+  .msg { padding:12px 14px; border-radius:12px; margin-top:14px; font-size:14.5px; line-height:1.55; display:flex; gap:8px; align-items:flex-start; }
+  .msg::before { font-weight:800; }
+  .ok { background:var(--brand-soft); color:var(--brand); }
+  .ok::before { content:"✓"; }
+  .err { background:var(--red-soft); color:var(--red); }
+  .err::before { content:"!"; width:18px; height:18px; flex:none; border-radius:50%; background:var(--red); color:#fff; font-size:12px; display:grid; place-items:center; margin-top:1px; }
+
+  /* 今天的打卡：時間軸 */
+  .tl { list-style:none; padding:0; margin:0; }
+  .tl li { position:relative; display:flex; gap:12px; padding:0 0 14px; }
+  .tl li:last-child { padding-bottom:0; }
+  .tl li:not(:last-child)::after { content:""; position:absolute; left:15px; top:32px; bottom:2px; width:2px; background:var(--line); }
+  .tl .ic { width:32px; height:32px; border-radius:50%; flex:none; display:grid; place-items:center; color:#fff; font-size:12px; font-weight:800; }
+  .tl .body { flex:1; min-width:0; padding-top:1px; }
+  .tl .l1 { display:flex; justify-content:space-between; font-weight:700; font-size:15px; }
+  .tl .l1 .t { font-variant-numeric:tabular-nums; }
+  .tl .l2 { font-size:13px; color:var(--muted); margin-top:2px; }
+  .tl .empty { color:var(--muted); font-size:14px; padding:4px 0; }
+  .c-in { background:var(--in); } .c-out { background:var(--out); } .c-move { background:var(--move); } .c-arrive { background:var(--arrive); }
+  .tag { font-size:11.5px; font-weight:700; background:var(--warn-bg); color:var(--warn); border-radius:6px; padding:1px 6px; margin-left:6px; }
+
+  /* 成功畫面 */
+  .overlay { position:fixed; inset:0; background:rgba(16,40,30,.45); display:grid; place-items:center; z-index:50; animation:fade .2s; padding:24px; }
+  .ok-box { background:#fff; border-radius:24px; padding:28px 24px; text-align:center; width:100%; max-width:320px; animation:pop .25s ease-out; }
+  .ok-circle { width:76px; height:76px; border-radius:50%; margin:0 auto 14px; display:grid; place-items:center; color:#fff; }
+  .ok-title { font-size:22px; font-weight:800; }
+  .ok-time { font-size:40px; font-weight:800; margin:6px 0 2px; font-variant-numeric:tabular-nums; }
+  .ok-sub { color:var(--muted); font-size:14px; line-height:1.6; }
+  @keyframes fade { from { opacity:0; } }
+  @keyframes pop { from { transform:scale(.85); opacity:0; } }
+
+  .ver { text-align:center; color:#a3aeaa; font-size:12px; margin-top:6px; }
 </style>
 </head>
 <body>
+<header class="top">
+  <div class="top-inner">
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </div>
+    <div>
+      <div class="brand">睿康好野人eHR</div>
+      <div class="brand-sub">好牧人藥局・同仁打卡</div>
+    </div>
+    <img class="avatar hidden" id="avatar" alt="">
+  </div>
+</header>
+
 <div class="wrap">
   <div class="card hidden" id="errBanner"></div>
-  <div class="card" id="loading"><div class="sub">讀取中…</div></div>
+  <div class="card loading" id="loading"><div class="spinner"></div><div class="sub">讀取中…</div></div>
 
   <!-- 未綁定 -->
   <div class="card hidden" id="bindCard">
+    <div class="hero-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="12" r="2.2"/><path d="M14 10.5h4M14 13.5h3"/></svg>
+    </div>
     <h1>第一次使用，請綁定員工身分</h1>
     <div class="sub">一個 LINE 帳號只能綁一位同仁，送出後由人資核准。</div>
-    <form id="bindForm" style="margin-top:14px" autocomplete="off">
+    <form id="bindForm" autocomplete="off">
       <label for="empId">員工編號</label>
       <input id="empId" autocomplete="off" autocapitalize="characters" placeholder="例如 E0012" enterkeyhint="next">
       <label for="empName">姓名</label>
-      <input id="empName" autocomplete="off" enterkeyhint="send">
-      <button type="submit" class="primary" id="bindBtn">送出綁定</button>
+      <input id="empName" autocomplete="off" placeholder="和公司登記的一樣" enterkeyhint="send">
+      <button type="submit" class="btn" id="bindBtn">送出綁定</button>
     </form>
     <div id="bindMsg"></div>
-    <p class="small">打卡時系統只在你按下按鈕的當下讀一次手機定位，用來確認你在哪個門市或總部，不會持續追蹤。打卡紀錄依法保存 5 年。</p>
+    <div class="privacy">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s-7-4.5-7-11V5l7-3 7 3v6c0 6.5-7 11-7 11z"/></svg>
+      <div class="small">打卡時系統只在你按下按鈕的當下讀一次手機定位，用來確認你在哪個門市或總部，不會持續追蹤。打卡紀錄依法保存 5 年。</div>
+    </div>
   </div>
 
   <!-- 待核准 / 停用 -->
   <div class="card hidden" id="waitCard">
+    <div class="hero-icon wait">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M7 2c0 5 5 6 5 10s-5 5-5 10M17 2c0 5-5 6-5 10s5 5 5 10"/></svg>
+    </div>
     <h1 id="waitTitle">綁定已送出</h1>
     <div class="sub" id="waitText">人資核准後就能打卡，核准後重新開啟這個頁面即可。</div>
   </div>
@@ -63,19 +171,31 @@
   <!-- 打卡 -->
   <div class="hidden" id="punchArea">
     <div class="card">
-      <h1 id="who"></h1>
-      <div class="sub" id="where"></div>
+      <div class="who-row">
+        <div>
+          <div class="who" id="who"></div>
+          <div class="where" id="where"></div>
+        </div>
+        <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">尚未上班</span></span>
+      </div>
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="today"></div>
-      <div style="margin-top:16px">
-        <button class="primary" id="mainBtn">上班打卡</button>
-        <div class="row">
-          <button class="secondary" id="moveBtn">移點（去別的地點）</button>
-          <button class="secondary" id="arriveBtn">抵達</button>
-        </div>
-        <div class="row">
-          <button class="secondary" id="otherBtn">改打其他類型</button>
-        </div>
+
+      <button class="big t-in" id="mainBtn" data-type="上班">
+        <span class="spin"></span>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.4-6-11a6 6 0 0 1 12 0c0 5.6-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>
+        <span class="lbl">上班打卡</span>
+      </button>
+      <div class="chips">
+        <button class="chip" id="moveBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>移點
+        </button>
+        <button class="chip" id="arriveBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4h11l-1.5 3.5L15 11H4"/></svg>抵達
+        </button>
+        <button class="chip" id="otherBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>其他類型
+        </button>
       </div>
       <div id="punchMsg"></div>
     </div>
@@ -88,23 +208,42 @@
       <select id="reason"></select>
       <label for="note">補充說明（選「其他」時必填）</label>
       <textarea id="note" rows="2"></textarea>
-      <button class="primary" id="reasonBtn">確認打卡</button>
-      <div class="row"><button class="secondary" id="reasonCancel">取消</button></div>
+      <div class="two" style="margin-top:16px">
+        <button class="btn ghost" id="reasonCancel">取消</button>
+        <button class="btn" id="reasonBtn">確認打卡</button>
+      </div>
     </div>
 
     <!-- 改打其他類型 -->
     <div class="card hidden" id="typeCard">
       <h1>選擇打卡類型</h1>
-      <div class="row"><button class="secondary" data-type="上班">上班</button><button class="secondary" data-type="下班">下班</button></div>
-      <div class="row"><button class="secondary" id="typeCancel">取消</button></div>
+      <div class="sub">按錯或補打時使用，會照實記錄打卡時間。</div>
+      <div class="two" style="margin-top:14px">
+        <button class="btn" data-type="上班">上班</button>
+        <button class="btn" style="background:var(--out)" data-type="下班">下班</button>
+      </div>
+      <button class="btn ghost" id="typeCancel">取消</button>
     </div>
 
     <div class="card">
-      <h1 style="font-size:16px">今天的打卡</h1>
-      <ul id="todayList"><li><span class="sub">還沒有紀錄</span></li></ul>
+      <h2>今天的打卡</h2>
+      <ul class="tl" id="todayList"><li class="empty">還沒有紀錄</li></ul>
     </div>
   </div>
-  <p class="small" style="text-align:center;color:#999">網頁版本 2</p>
+  <p class="ver">網頁版本 3</p>
+</div>
+
+<!-- 打卡成功 -->
+<div class="overlay hidden" id="okOverlay">
+  <div class="ok-box">
+    <div class="ok-circle c-in" id="okCircle">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    </div>
+    <div class="ok-title" id="okTitle">上班打卡成功</div>
+    <div class="ok-time" id="okTime">--:--</div>
+    <div class="ok-sub" id="okSub"></div>
+    <button class="btn" style="margin-top:18px" id="okClose">好</button>
+  </div>
 </div>
 
 <script>
@@ -171,6 +310,9 @@ async function main() {
     if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
     idToken = liff.getIDToken();
     if (!idToken) throw new Error('拿不到 LINE 身分。請到 LINE Developers 確認 LIFF 的 Scopes 有勾 openid，再重開頁面。');
+    liff.getProfile().then(p => {
+      if (p && p.pictureUrl) { $('avatar').src = p.pictureUrl; show('avatar'); }
+    }).catch(() => {});
     await refresh();
   } catch (e) {
     show('loading');
@@ -189,27 +331,57 @@ async function refresh() {
   if (state.state === '已綁定') renderPunch();
 }
 
+const TYPE_CLS = { '上班': 'in', '下班': 'out', '移點': 'move', '抵達': 'arrive' };
+const TYPE_SHORT = { '上班': '上', '下班': '下', '移點': '移', '抵達': '抵' };
+
 function renderPunch() {
-  $('who').textContent = state.name + '（' + state.empId + '）';
-  $('where').textContent = '所屬：' + (state.home || '未設定') + (state.working ? '・目前上班中（' + state.lastLocation + '）' : '');
+  $('who').textContent = state.name;
+  $('where').textContent = (state.home || '所屬未設定') + '・' + state.empId;
+  const pill = $('statusPill');
+  pill.className = 'pill' + (state.working ? (state.lastType === '移點' ? ' move' : ' on') : '');
+  $('statusText').textContent = !state.working ? '尚未上班'
+    : state.lastType === '移點' ? '移點中（從' + state.lastLocation + '）'
+    : '上班中・' + state.lastLocation;
   const main = state.suggested;
-  $('mainBtn').textContent = main + '打卡';
-  $('mainBtn').dataset.type = main;
+  const btn = $('mainBtn');
+  btn.querySelector('.lbl').textContent = main + '打卡';
+  btn.dataset.type = main;
+  btn.className = 'big t-' + (TYPE_CLS[main] || 'in');
   $('moveBtn').disabled = !state.working || state.lastType === '移點';
   $('arriveBtn').disabled = state.lastType !== '移點';
   const ul = $('todayList');
   ul.replaceChildren();
   if (!state.today.length) {
-    const li = document.createElement('li'); li.innerHTML = '<span class="sub">還沒有紀錄</span>'; ul.appendChild(li);
+    const li = document.createElement('li'); li.className = 'empty'; li.textContent = '還沒有紀錄'; ul.appendChild(li);
   }
   state.today.forEach(r => {
     const li = document.createElement('li');
-    const a = document.createElement('span'); a.textContent = r.time + '　' + r.type;
-    const b = document.createElement('span'); b.textContent = r.location + '・' + r.distance + ' 公尺';
-    if (r.support) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '支援'; b.appendChild(t); }
-    li.append(a, b); ul.appendChild(li);
+    const ic = document.createElement('span');
+    ic.className = 'ic c-' + (TYPE_CLS[r.type] || 'move');
+    ic.textContent = TYPE_SHORT[r.type] || '';
+    const body = document.createElement('div'); body.className = 'body';
+    const l1 = document.createElement('div'); l1.className = 'l1';
+    const a = document.createElement('span'); a.textContent = r.type;
+    if (r.support) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '支援'; a.appendChild(t); }
+    const tm = document.createElement('span'); tm.className = 't'; tm.textContent = r.time;
+    l1.append(a, tm);
+    const l2 = document.createElement('div'); l2.className = 'l2';
+    l2.textContent = r.location + '・距離 ' + r.distance + ' 公尺';
+    body.append(l1, l2);
+    li.append(ic, body); ul.appendChild(li);
   });
   tick();
+}
+
+function showOk(r) {
+  $('okCircle').className = 'ok-circle c-' + (TYPE_CLS[r.type] || 'in');
+  $('okTitle').textContent = r.type + '打卡成功';
+  $('okTime').textContent = r.time;
+  $('okSub').textContent = r.location + '・距離 ' + r.distance + ' 公尺' + (r.support ? '\n支援：' + r.reason : '');
+  $('okSub').style.whiteSpace = 'pre-line';
+  show('okOverlay');
+  clearTimeout(showOk.t);
+  showOk.t = setTimeout(() => show('okOverlay', false), 4000);
 }
 
 function getPosition() {
@@ -228,11 +400,12 @@ function setBusy(on) {
   ['mainBtn', 'moveBtn', 'arriveBtn', 'otherBtn', 'reasonBtn'].forEach(id => { if (on) $(id).disabled = true; });
   if (!on && state && state.state === '已綁定') renderPunch();
   $('mainBtn').disabled = on; $('otherBtn').disabled = on; $('reasonBtn').disabled = on;
+  $('mainBtn').classList.toggle('busy', on);
 }
 
 async function punch(type, extra = {}) {
   setBusy(true);
-  msg('punchMsg', '定位中…', true);
+  msg('punchMsg', '定位中，請稍候…', true);
   try {
     const c = pending && pending.type === type ? pending.coords : await getPosition();
     const r = await api('punch', Object.assign({
@@ -249,7 +422,8 @@ async function punch(type, extra = {}) {
     }
     pending = null; show('reasonCard', false);
     if (!r.ok) { msg('punchMsg', r.error, false); return; }
-    msg('punchMsg', r.location + ' ' + r.type + '打卡成功 ' + r.time + '（距離 ' + r.distance + ' 公尺）' + (r.support ? '・支援：' + r.reason : ''), true);
+    $('punchMsg').replaceChildren();
+    showOk(r);
     state = await api('status');
     if (state.ok) renderPunch();
   } catch (e) {
@@ -282,6 +456,8 @@ $('otherBtn').onclick = () => show('typeCard');
 $('typeCancel').onclick = () => show('typeCard', false);
 document.querySelectorAll('#typeCard [data-type]').forEach(b => b.onclick = () => { show('typeCard', false); punch(b.dataset.type); });
 $('reasonBtn').onclick = () => punch(pending.type, { reason: $('reason').value, note: $('note').value.trim() });
+$('okClose').onclick = () => show('okOverlay', false);
+$('okOverlay').onclick = e => { if (e.target === $('okOverlay')) show('okOverlay', false); };
 $('reasonCancel').onclick = () => { pending = null; show('reasonCard', false); $('punchMsg').replaceChildren(); };
 setInterval(tick, 10000);
 main();
