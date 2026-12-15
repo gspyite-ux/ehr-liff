@@ -130,6 +130,7 @@
   .code { font-size:12px; font-weight:800; padding:2px 8px; border-radius:7px; background:var(--brand-soft); color:var(--brand); }
   .code.rest { background:#eef1f0; color:var(--muted); }
   .code.leave { background:var(--warn-bg); color:var(--warn); }
+  .code.hol { background:#e8eefc; color:#1f4fbf; }
   .code.bad { background:var(--red-soft); color:var(--red); }
 
   /* 我的班表：月曆 */
@@ -283,7 +284,7 @@
     </div>
     </div>
   </div>
-  <p class="ver">網頁版本 5</p>
+  <p class="ver">網頁版本 6</p>
 </div>
 
 <!-- 打卡成功 -->
@@ -407,14 +408,15 @@ function setView(v) {
 function shiftText(s) {
   if (!s) return '';
   if (s.kind === '上班') return s.time || s.code;
-  if (s.kind === '休') return '休';
+  if (s.kind === '休') return s.leave === '例假' ? '例假' : '休';
   if (s.kind === '休假') return s.leave || '休假';
   return '班表看不懂，請問店長';
 }
 function codeChip(s) {
   const c = document.createElement('span');
-  c.className = 'code' + (s.kind === '休' ? ' rest' : s.kind === '休假' ? ' leave' : s.kind === '上班' ? '' : ' bad');
-  c.textContent = s.kind === '上班' ? (s.code === '自訂' ? '班' : s.code) : s.kind === '休' ? '休' : s.kind === '休假' ? (s.leave || '假').slice(0, 2) : '?';
+  const hol = s.kind === '休' && s.leave === '例假';
+  c.className = 'code' + (hol ? ' hol' : s.kind === '休' ? ' rest' : s.kind === '休假' ? ' leave' : s.kind === '上班' ? '' : ' bad');
+  c.textContent = s.kind === '上班' ? (s.code === '自訂' ? '班' : s.code) : hol ? '例' : s.kind === '休' ? '休' : s.kind === '休假' ? (s.leave || '假').slice(0, 2) : '?';
   return c;
 }
 
@@ -499,7 +501,7 @@ function renderCal() {
   const swd = WD[new Date(Date.UTC(+calSel.slice(0, 4), sm - 1, sd)).getUTCDay()];
   det.appendChild(el('div', 'dd', sm + ' 月 ' + sd + ' 日（週' + swd + '）' + (calSel === sched.today ? '・今天' : '')));
   const dt = el('div', 'dt');
-  if (s) { dt.appendChild(codeChip(s)); dt.appendChild(el('span', '', s.kind === '休' ? '排休' : shiftText(s))); }
+  if (s) { dt.appendChild(codeChip(s)); dt.appendChild(el('span', '', s.kind === '休' ? (s.leave === '例假' ? '例假（不能加班）' : s.leave === '休息日' ? '休息日' : '排休') : shiftText(s))); }
   else dt.appendChild(el('span', '', '沒有排班'));
   det.appendChild(dt);
   if (s && s.kind === '上班') {
