@@ -184,6 +184,13 @@
   .lv .ls { grid-column:1 / -1; font-size:12.5px; color:var(--muted); line-height:1.5; }
   .lv .ld { background:#f6f8f7; border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:13.5px; line-height:1.65; white-space:pre-line; }
   .lvmore > summary { cursor:pointer; padding:12px 0; border-top:1px solid var(--line); font-weight:700; font-size:14.5px; color:var(--brand); }
+  .payhead { display:flex; align-items:center; justify-content:space-between; }
+  .payhead b { font-size:17px; }
+  .paynet { text-align:center; padding:14px 0 6px; } .paynet .small { font-size:13.5px; } .paynet b { display:block; font-size:36px; line-height:1.25; color:var(--brand); font-variant-numeric:tabular-nums; }
+  .payrow { display:flex; justify-content:space-between; gap:12px; padding:8px 0; font-size:15px; border-top:1px solid var(--line); line-height:1.5; } .payrow span:last-child { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .payrow.sum { font-weight:700; } .payrow .small { display:block; }
+  .paysec { font-size:13.5px; font-weight:700; color:var(--muted); margin:16px 0 4px; }
+  button.payrow { width:100%; background:none; border-radius:0; text-align:left; color:var(--ink); } button.payrow.on { color:var(--brand); font-weight:700; }
   .money { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:10px; font-variant-numeric:tabular-nums; }
   .money th { color:var(--muted); font-weight:600; font-size:12.5px; } .money th, .money td { text-align:right; padding:7px 3px; border-top:1px solid var(--line); }
   .money th:first-child, .money td:first-child { text-align:left; }
@@ -283,10 +290,14 @@
       <button data-view="schedule">班表</button>
       <button data-view="apply">申請<span class="badge hidden" id="bdApply"></span></button>
       <button data-view="approve" class="hidden" id="tabApprove">店長<span class="badge hidden" id="bdApprove"></span></button>
+      <button data-view="pay" class="hidden" id="tabPay">薪資</button>
     </div>
 
     <!-- 申請（第 3 階段） -->
     <div class="hidden" id="applyView"><div class="card loading"><div class="spinner"></div><div class="sub">讀取中…</div></div></div>
+
+    <!-- 我的薪資 -->
+    <div class="hidden" id="payView"></div>
 
     <!-- 店長（第 3 階段） -->
     <div class="hidden" id="approveView"><div class="card loading"><div class="spinner"></div><div class="sub">讀取中…</div></div></div>
@@ -359,7 +370,7 @@
     </div>
     </div>
   </div>
-  <p class="ver">網頁版本 10</p>
+  <p class="ver">網頁版本 11</p>
 </div>
 
 <!-- 打卡成功 -->
@@ -399,7 +410,7 @@ const startView = (() => {
     const q = new URLSearchParams(location.search);
     const st = q.get('liff.state') || '';
     const v = q.get('view') || ((st.match(/view=(\w+)/) || [])[1]) || '';
-    return ['schedule', 'apply', 'approve'].indexOf(v) >= 0 ? v : 'punch';
+    return ['schedule', 'apply', 'approve', 'pay'].indexOf(v) >= 0 ? v : 'punch';
   } catch (e) { return 'punch'; }
 })();
 
@@ -478,7 +489,7 @@ async function refresh() {
   if (state.state === '已綁定') {
     renderPunch();
     renderTabs();
-    if (startView !== 'punch' && !refresh.done) setView(startView === 'approve' && !canSign() ? 'apply' : startView);
+    if (startView !== 'punch' && !refresh.done) setView(startView === 'approve' && !canSign() ? 'apply' : startView === 'pay' && !state.pay ? 'punch' : startView);
     refresh.done = true;
   }
 }
@@ -489,6 +500,8 @@ function setView(v) {
   show('schedView', v === 'schedule');
   show('applyView', v === 'apply');
   show('approveView', v === 'approve');
+  show('payView', v === 'pay');
+  if (v === 'pay') loadPay();
   if (v === 'schedule' && !schedLoaded) loadSchedule();
   if (v === 'apply') loadApply();
   if (v === 'approve') loadApprove();
@@ -762,7 +775,8 @@ function renderTabs() {
   const mgr = canSign();
   show('tabApprove', mgr);
   $('tabApprove').firstChild.nodeValue = isManager() ? '店長' : '簽核';
-  $('seg').style.setProperty('--n', mgr ? 4 : 3);
+  show('tabPay', !!state.pay);
+  $('seg').style.setProperty('--n', 3 + (mgr ? 1 : 0) + (state.pay ? 1 : 0));
   const c = state.counts || {};
   const b1 = $('bdApply'), b2 = $('bdApprove');
   b1.textContent = c.confirm || ''; b1.classList.toggle('hidden', !c.confirm);
@@ -813,7 +827,7 @@ function batchItem(b) {
   it.append(r1, el('div', 'rw', b.count + ' 人，共 ' + yuan(b.total) + ' 元'), el('div', 'rm', b.by + '送簽 ' + b.at + (b.note ? '\n' + b.note : '')));
   if (b.rows.length) {
     const t = el('table', 'money'), tr = (tag, a) => { const x = el('tr'); a.forEach(v => x.appendChild(el(tag, '', v))); return x; };
-    t.append(tr('th', ['姓名', '四階', '銷售', '合計']), ...b.rows.map(x => tr('td', [x[1], yuan(x[3]), yuan(x[4]), yuan(x[5])])));
+    t.append(tr('th', b.type === '薪資' ? ['姓名', '應發', '應扣', '實發'] : ['姓名', '四階', '銷售', '合計']), ...b.rows.map(x => tr('td', [x[1], yuan(x[3]), yuan(x[4]), yuan(x[5])])));
     if (b.can) it.appendChild(t);
     else { const d = el('details', 'rm'); d.append(el('summary', '', '看每人金額'), t); it.appendChild(d); }
   }
@@ -860,6 +874,59 @@ async function loadApply(keepMsg) {
   } catch (e) {
     const c = el('div', 'card'); c.appendChild(errBox(e.message)); box.replaceChildren(c);
   }
+}
+
+/** 我的薪資：當月、歷史薪資，加上該月獎金明細 */
+let payBusy = 0;
+const payId = v => String(v || '').normalize('NFKC').trim().toUpperCase();
+async function loadPay(month, empId) {
+  const box = $('payView'), my = ++payBusy;
+  box.replaceChildren(spinnerCard());
+  let r;
+  try { r = await api('pay', Object.assign({}, month && { month }, empId && { empId })); } catch (e) { r = { ok: false, error: e.message }; }
+  if (my !== payBusy) return; // 已經換看別的月份
+  if (!r.ok) { const c = el('div', 'card'), b = el('button', 'btn ghost', '再試一次'); b.onclick = () => loadPay(month, empId); c.append(errBox(r.error), b); box.replaceChildren(c); return; }
+  empId = r.other ? r.empId : '';
+  const mt = m => +m.slice(0, 4) + ' 年 ' + +m.slice(5) + ' 月', $$ = n => (n < 0 ? '−' : '') + yuan(Math.abs(n));
+  const row = (a, b, cls, sub) => { const x = el('div', 'payrow ' + (cls || '')), l = el('span', '', a); if (sub) l.appendChild(el('span', 'small', sub)); x.append(l, el('span', '', b)); return x; };
+  const i = r.list.findIndex(x => x.month === r.month);
+  const c = el('div', 'card'), h = el('div', 'payhead'), prev = el('button', 'cal-nav', '‹'), next = el('button', 'cal-nav', '›');
+  prev.setAttribute('aria-label', '前一個月份'); next.setAttribute('aria-label', '後一個月份');
+  prev.disabled = i >= r.list.length - 1; next.disabled = i <= 0;
+  prev.onclick = () => loadPay(r.list[i + 1].month, empId); next.onclick = () => loadPay(r.list[i - 1].month, empId);
+  h.append(prev, el('b', '', mt(r.month) + '薪資'), next);
+  if (r.people) {
+    const s = el('select'), me = r.people.find(x => x.id === payId(state.empId));
+    s.setAttribute('aria-label', '看誰的薪資');
+    r.people.slice().sort((a, b) => (b === me) - (a === me) || a.left - b.left || a.store.localeCompare(b.store, 'zh-Hant')).forEach(x => { const o = el('option', '', x === me ? '我自己（' + x.name + '）' : x.name + '（' + x.store + (x.left ? '，已停用' : '') + '）'); o.value = x.id; o.selected = x.id === r.empId; s.appendChild(o); });
+    s.onchange = () => loadPay(r.month, s.value === payId(state.empId) ? '' : s.value);
+    s.style.marginBottom = '12px';
+    c.appendChild(s);
+  }
+  c.appendChild(h);
+  const p = r.pay;
+  if (r.hint) c.appendChild(el('div', 'small', r.hint));
+  if (p) {
+    const n = el('div', 'paynet'); n.append(el('span', 'small', '實發金額'), el('b', '', $$(p.net) + ' 元'));
+    c.append(n, el('div', 'paysec', '加項'), ...p.plus.map(x => row(x[0], $$(x[1]))), row('應發合計', $$(p.gross), 'sum'),
+      el('div', 'paysec', '扣項'), ...p.minus.map(x => row(x[0], '−' + $$(x[1]))), row('應扣合計', p.ded ? '−' + $$(p.ded) : '0', 'sum'));
+    if (p.other.length) c.append(el('div', 'paysec', '其他（不影響實發）'), ...p.other.map(x => row(x[0], typeof x[1] === 'number' ? $$(x[1]) : x[1])));
+    if (p.note) c.append(el('div', 'paysec', '備註'), el('div', '', p.note));
+  } else c.appendChild(el('div', 'paynet small', r.state === '還沒有薪資資料' ? '這個月還沒有薪資資料，人資發布後就能查詢。' : '這個月的薪資' + r.state + '。'));
+  const g = el('div', 'card'), b = r.bonus;
+  g.appendChild(el('h2', '', +r.month.slice(5) + ' 月獎金明細'));
+  if (b) {
+    g.append(row('獎金合計', $$(b.total), 'sum'), row('門市四階獎金', $$(b.tier)), row('銷售獎金', $$(b.sales)));
+    if (b.stores.length) g.append(el('div', 'paysec', '四階獎金怎麼來的'), ...b.stores.map(x => row(x.store + (x.tier ? '（' + x.tier + '）' : ''), $$(x.amount), '', x.note)));
+    if (b.items.length) { const d = el('details', 'lvmore'); d.append(el('summary', '', '銷售獎金明細（' + (b.items.length + b.more) + ' 項商品）'), ...b.items.map(x => row(x.name, $$(x.amount), '', '數量 ' + x.qty)));
+      if (b.more) d.appendChild(el('div', 'small', '還有 ' + b.more + ' 項金額較小的沒有列出')); g.appendChild(d); }
+    if (b.note) g.appendChild(el('div', 'small', b.note));
+    g.appendChild(el('div', 'small', '這是 ' + +r.month.slice(5) + ' 月業績算出的獎金。實際和哪個月薪資一起發，以薪資單為準。'));
+  } else g.appendChild(el('div', 'small', '這個月沒有已定案的獎金。'));
+  const l = el('div', 'card');
+  l.append(el('h2', '', '歷史薪資'), ...r.list.map(x => { const o = el('button', 'payrow' + (x.month === r.month ? ' on' : '')), a = el('span', '', mt(x.month)); if (x.bonus !== null) a.appendChild(el('span', 'small', '獎金 ' + $$(x.bonus))); o.append(a, el('span', '', x.net !== null ? $$(x.net) + ' 元' : x.state)); o.onclick = () => { loadPay(x.month, empId); window.scrollTo(0, 0); }; return o; }),
+    el('div', 'small', r.other ? '正在看' + r.name + '的薪資。只有本人、人資和管理員看得到。' : '只有你自己、人資和管理員看得到。數字有疑問請找人資。'));
+  box.replaceChildren(c, g, l);
 }
 
 /** 我的假別時數：每種假今年共多少、已用、剩多少，點開看說明和請假紀錄 */
