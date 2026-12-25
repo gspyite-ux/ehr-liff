@@ -173,6 +173,17 @@
   .fl li.done::before { background:var(--brand); border-color:var(--brand); }
   .fl li.now { color:var(--ink); font-weight:700; } .fl li.now::before { background:#ffc94d; border-color:#d98a00; }
   .fl li.no { color:var(--red); font-weight:700; } .fl li.no::before { background:var(--red); border-color:var(--red); }
+  .lv { border-top:1px solid var(--line); }
+  .lv > summary { list-style:none; cursor:pointer; padding:12px 0; display:grid; grid-template-columns:minmax(0,1fr) auto 14px; gap:2px 8px; align-items:baseline; }
+  .lv > summary::-webkit-details-marker { display:none; }
+  .lv > summary::after { content:"›"; color:var(--muted); grid-column:3; grid-row:1; font-weight:700; }
+  .lv[open] > summary::after { transform:rotate(90deg); }
+  .lv .ln { font-weight:700; font-size:15.5px; } .lv .lr { font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .lv .lr b { font-size:20px; color:var(--brand); } .lv .lr.zero b { color:var(--muted); } .lv .lr.over, .lv .lr.over b { color:var(--red); }
+  .lv .lb { grid-column:1 / -1; height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin-top:5px; } .lv .lb i { display:block; height:100%; background:var(--brand); }
+  .lv .ls { grid-column:1 / -1; font-size:12.5px; color:var(--muted); line-height:1.5; }
+  .lv .ld { background:#f6f8f7; border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:13.5px; line-height:1.65; white-space:pre-line; }
+  .lvmore > summary { cursor:pointer; padding:12px 0; border-top:1px solid var(--line); font-weight:700; font-size:14.5px; color:var(--brand); }
   .money { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:10px; font-variant-numeric:tabular-nums; }
   .money th { color:var(--muted); font-weight:600; font-size:12.5px; } .money th, .money td { text-align:right; padding:7px 3px; border-top:1px solid var(--line); }
   .money th:first-child, .money td:first-child { text-align:left; }
@@ -348,7 +359,7 @@
     </div>
     </div>
   </div>
-  <p class="ver">網頁版本 9</p>
+  <p class="ver">網頁版本 10</p>
 </div>
 
 <!-- 打卡成功 -->
@@ -851,6 +862,36 @@ async function loadApply(keepMsg) {
   }
 }
 
+/** 我的假別時數：每種假今年共多少、已用、剩多少，點開看說明和請假紀錄 */
+function leaveCard(book) {
+  const c = el('div', 'card');
+  const n = x => String(Math.round(x * 100) / 100), days = x => { const v = Math.round(x / book.dayH * 10) / 10; return '（' + v + ' 天）'; };
+  c.append(el('h2', '', '我的假別時數（' + book.year + ' 年）'), el('div', 'small', '點假別可以看說明和請過的紀錄'));
+  const row = x => {
+    const d = el('details', 'lv'), s = el('summary'), r = el('span', 'lr');
+    if (x.total != null) {
+      const over = x.remain < 0;
+      r.classList.toggle('zero', x.remain === 0); r.classList.toggle('over', over);
+      r.append(over ? '超過 ' : '剩 ', el('b', '', n(Math.abs(x.remain))), ' 小時' + days(Math.abs(x.remain)));
+    } else r.append(x.each ? '每次最多 ' + n(x.each) + ' 小時' + days(x.each) : x.name === '特休' ? '還不能算' : '依規定核給');
+    s.append(el('span', 'ln', x.name), r);
+    if (x.total > 0) { const b = el('span', 'lb'), i = el('i'); i.style.width = Math.max(0, Math.min(100, x.remain / x.total * 100)) + '%'; b.appendChild(i); s.appendChild(b); }
+    const sub = x.total != null ? [x.label + '，共 ' + n(x.total) + ' 小時', '已請 ' + n(x.used) + (x.wait ? '（含審核中 ' + n(x.wait) + '）' : '')] : x.used ? ['今年已請 ' + n(x.used) + ' 小時'] : [];
+    if (x.total == null && !x.each && x.tip) sub.push(x.tip);
+    if (sub.length) s.appendChild(el('span', 'ls', sub.join('・')));
+    const info = [x.total != null || x.each ? x.tip : '', x.pay ? '薪資：' + x.pay : '', '最少一次請 ' + n(x.unit) + ' 小時', x.proof ? '需要附：' + x.proof : '', x.note].filter(Boolean);
+    info.push(x.list.length ? '\n請假紀錄' : '\n還沒有請假紀錄');
+    x.list.forEach(z => info.push(z.when + '　' + (z.item !== x.name ? z.item + ' ' : '') + n(z.hours) + ' 小時　' + z.status));
+    d.append(s, el('div', 'ld', info.join('\n')));
+    return d;
+  };
+  book.rows.filter(x => !x.event).forEach(x => c.appendChild(row(x)));
+  const ev = book.rows.filter(x => x.event);
+  if (ev.length) { const m = el('details', 'lvmore'); m.append(el('summary', '', '符合條件才能請的假（' + ev.length + ' 種）'), ...ev.map(row)); c.appendChild(m); }
+  c.appendChild(el('div', 'small', '只計算在 LINE 送出的假單。數字有疑問請找人資。'));
+  return c;
+}
+
 function renderApply(keepMsg) {
   const d = applyData, box = $('applyView');
   box.replaceChildren();
@@ -887,15 +928,16 @@ function renderApply(keepMsg) {
   c.appendChild(tiles);
   const bal = el('div', 'bal');
   const a = d.balances['特休'], b = d.balances['補休'];
-  bal.appendChild(a && a.total != null ? el('span', '', '特休剩 ' + a.remain + ' 小時') : el('span', 'gray', '特休：' + ((a && a.note) || '未設定')));
-  if (b && b.total) bal.appendChild(el('span', '', '補休剩 ' + b.remain + ' 小時'));
+  if (!d.leaveBook) bal.appendChild(a && a.total != null ? el('span', '', '特休剩 ' + a.remain + ' 小時') : el('span', 'gray', '特休：' + ((a && a.note) || '未設定')));
+  if (!d.leaveBook && b && b.total) bal.appendChild(el('span', '', '補休剩 ' + b.remain + ' 小時'));
   (d.makeup || []).forEach(x => bal.appendChild(el('span', x.remain ? '' : 'gray', +x.month.slice(5) + ' 月要補班 ' + x.owed + ' 小時' + (x.remain ? '，還差 ' + x.remain + ' 小時' : '，已補完'))));
   if (d.forgetCount) bal.appendChild(el('span', d.forgetCount >= d.forgetLimit - 1 ? '' : 'gray', '本月忘刷卡 ' + d.forgetCount + ' 次'));
-  c.appendChild(bal);
+  if (bal.childNodes.length) c.appendChild(bal);
   box.appendChild(c);
 
   const f = el('div', 'card hidden'); f.id = 'formCard';
   box.appendChild(f);
+  if (d.leaveBook) box.appendChild(leaveCard(d.leaveBook));
 
   const m = el('div', 'card');
   m.appendChild(el('h2', '', '我的申請'));
