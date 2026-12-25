@@ -165,6 +165,17 @@
   .subseg { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; background:#eef1f0; border-radius:12px; padding:3px; margin-bottom:12px; }
   .subseg button { background:transparent; color:var(--muted); font-weight:700; font-size:14px; padding:8px 2px; border-radius:9px; position:relative; }
   .subseg button.on { background:#fff; color:var(--ink); }
+  .fl { list-style:none; margin:10px 0 0; padding:0; font-size:13px; line-height:1.5; }
+  .fl li { position:relative; padding:0 0 8px 22px; color:var(--muted); }
+  .fl li:last-child { padding-bottom:0; }
+  .fl li::before { content:""; position:absolute; left:3px; top:5px; width:9px; height:9px; border-radius:50%; background:#fff; border:2px solid #b7c4bd; }
+  .fl li:not(:last-child)::after { content:""; position:absolute; left:8.5px; top:20px; bottom:-3px; width:2px; background:var(--line); }
+  .fl li.done::before { background:var(--brand); border-color:var(--brand); }
+  .fl li.now { color:var(--ink); font-weight:700; } .fl li.now::before { background:#ffc94d; border-color:#d98a00; }
+  .fl li.no { color:var(--red); font-weight:700; } .fl li.no::before { background:var(--red); border-color:var(--red); }
+  .money { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:10px; font-variant-numeric:tabular-nums; }
+  .money th { color:var(--muted); font-weight:600; font-size:12.5px; } .money th, .money td { text-align:right; padding:7px 3px; border-top:1px solid var(--line); }
+  .money th:first-child, .money td:first-child { text-align:left; }
   .imgview { max-width:100%; max-height:70vh; border-radius:12px; display:block; margin:0 auto; }
 
   /* 今天的班 */
@@ -337,7 +348,7 @@
     </div>
     </div>
   </div>
-  <p class="ver">網頁版本 8</p>
+  <p class="ver">網頁版本 9</p>
 </div>
 
 <!-- 打卡成功 -->
@@ -456,7 +467,7 @@ async function refresh() {
   if (state.state === '已綁定') {
     renderPunch();
     renderTabs();
-    if (startView !== 'punch' && !refresh.done) setView(startView === 'approve' && !isManager() ? 'apply' : startView);
+    if (startView !== 'punch' && !refresh.done) setView(startView === 'approve' && !canSign() ? 'apply' : startView);
     refresh.done = true;
   }
 }
@@ -734,14 +745,75 @@ const okBox = text => el('div', 'msg ok', text);
 const ICON = { '請假': ['假', '#2f6fb5'], '加班': ['加', '#e07a2f'], '忘刷卡': ['卡', '#6b7a8f'], '出差': ['差', '#2a9d74'], '換班': ['換', '#8a5cc7'], '下月需求': ['需', '#c7372f'] };
 const STT = { '待審核': 'wait', '待對方確認': 'wait', '已核准': 'yes', '已退回': 'no', '對方拒絕': 'no', '已撤回': '', '已取消': '' };
 
+const canSign = () => isManager() || !!(state && (state.signer || (state.counts || {}).approve));
+
 function renderTabs() {
-  const mgr = isManager();
+  const mgr = canSign();
   show('tabApprove', mgr);
+  $('tabApprove').firstChild.nodeValue = isManager() ? '店長' : '簽核';
   $('seg').style.setProperty('--n', mgr ? 4 : 3);
   const c = state.counts || {};
   const b1 = $('bdApply'), b2 = $('bdApprove');
   b1.textContent = c.confirm || ''; b1.classList.toggle('hidden', !c.confirm);
   b2.textContent = c.approve || ''; b2.classList.toggle('hidden', !c.approve || !mgr);
+}
+
+/** 簽核進度：每一關是誰、簽了沒 */
+function flowBox(flow) {
+  const ul = el('ul', 'fl');
+  flow.forEach(f => {
+    const t = f.state === 'done' ? (f.auto ? '前面已簽過，自動通過' : f.by.join('、')) : f.state === 'no' ? f.by.join('、')
+      : (f.by.length ? f.by.join('、') + '；' : '') + (f.state === 'now' ? '輪到 ' : '') + f.who.split('、').join(f.mode === '全部' ? '＋' : ' 或 ');
+    ul.appendChild(el('li', f.state, f.name + '：' + t));
+  });
+  return ul;
+}
+function flowNow(flow) { const f = (flow || []).find(x => x.state === 'now'); return f ? '等' + f.who.split('、').join(f.mode === '全部' ? '和' : '或') + '簽核' : '等主管核准'; }
+
+/** 意見、退回、核准 */
+function signActs(it, yesText, onAct) {
+  const acts = el('div', 'acts'), mb = el('div');
+  const no = el('button', 'btn ghost', '退回'), yes = el('button', 'btn', yesText);
+  const cm = area('意見（退回時必填，對方看得到）'); cm.style.marginTop = '8px'; cm.style.fontSize = '15px';
+  const act = async decision => {
+    if (decision === '退回' && !cm.value.trim()) { mb.replaceChildren(errBox('退回請寫原因')); cm.focus(); return; }
+    no.disabled = yes.disabled = true; mb.replaceChildren(okBox(decision + '中…'));
+    try { const bad = await onAct(decision, cm.value.trim()); if (bad) { mb.replaceChildren(errBox(bad)); no.disabled = yes.disabled = false; } }
+    catch (e) { mb.replaceChildren(errBox(e.message)); no.disabled = yes.disabled = false; }
+  };
+  no.onclick = () => act('退回'); yes.onclick = () => act('核准');
+  acts.append(no, yes);
+  it.append(cm, acts, mb);
+}
+function signItem(x) {
+  const it = reqItem(x, true);
+  signActs(it, x.can === '代簽' ? '代簽核准' : '核准', async (decision, comment) => {
+    const res = await api('approve', { id: x.id, decision, comment });
+    if (!res.ok) return res.error;
+    schedLoaded = false;
+    loadPending(x.name + ' 的' + x.type + '單' + (res.next ? '你這關已簽，' : '已' + decision + (res.result ? '：' : '')) + (res.result || ''));
+  });
+  return it;
+}
+const yuan = n => Number(n).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+function batchItem(b) {
+  const it = el('div', 'rq'), r1 = el('div', 'r1');
+  r1.append(el('span', 'rt', b.month + ' ' + b.type), el('span', 'stt ' + (b.status === '已完成' ? 'yes' : b.status === '已退回' ? 'no' : 'wait'), b.status));
+  it.append(r1, el('div', 'rw', b.count + ' 人，共 ' + yuan(b.total) + ' 元'), el('div', 'rm', b.by + '送簽 ' + b.at + (b.note ? '\n' + b.note : '')));
+  if (b.rows.length) {
+    const t = el('table', 'money'), tr = (tag, a) => { const x = el('tr'); a.forEach(v => x.appendChild(el(tag, '', v))); return x; };
+    t.append(tr('th', ['姓名', '四階', '銷售', '合計']), ...b.rows.map(x => tr('td', [x[1], yuan(x[3]), yuan(x[4]), yuan(x[5])])));
+    if (b.can) it.appendChild(t);
+    else { const d = el('details', 'rm'); d.append(el('summary', '', '看每人金額'), t); it.appendChild(d); }
+  }
+  if (/^https:\/\/(docs|drive)\.google\.com\//.test(b.link)) { const a = el('a', 'linkbtn', '打開薪資表'); a.href = b.link; a.target = '_blank'; a.rel = 'noopener'; a.style.display = 'inline-block'; it.appendChild(a); }
+  it.appendChild(flowBox(b.flow));
+  if (b.can) signActs(it, b.can === '代簽' ? '代簽核准' : '核准', async (decision, comment) => {
+    const res = await api('batchSign', { id: b.id, decision, comment });
+    if (!res.ok) return res.error;
+    loadPending(res.result);
+  });
+  return it;
 }
 
 function field(label, input, id) {
@@ -792,7 +864,7 @@ function renderApply(keepMsg) {
       it.append(el('div', 'rt', r.name + ' 想和你換班'), el('div', 'rw', r.when + (r.reason ? '\n原因：' + r.reason : '')));
       if (r.checks) it.appendChild(el('div', 'warnbox', r.checks.replace(/；/g, '\n')));
       const acts = el('div', 'acts');
-      const no = el('button', 'btn ghost', '不同意'), yes = el('button', 'btn', '同意，送店長');
+      const no = el('button', 'btn ghost', '不同意'), yes = el('button', 'btn', '同意，送簽核');
       no.onclick = () => confirmSwap(r, false, it);
       yes.onclick = () => confirmSwap(r, true, it);
       acts.append(no, yes);
@@ -835,11 +907,12 @@ function renderApply(keepMsg) {
 function reqItem(r, forMgr) {
   const it = el('div', 'rq');
   const r1 = el('div', 'r1');
-  r1.append(el('span', 'rt', (forMgr ? r.name + '・' : '') + r.type + (r.type === '請假' ? '・' + r.item : r.type === '出差' ? '・' + r.item : '')), r.cancel === '待同意' ? el('span', 'stt wait', '申請取消中') : el('span', 'stt ' + (STT[r.status] || ''), r.status));
+  r1.append(el('span', 'rt', (forMgr ? r.name + '・' : '') + r.type + (r.type === '請假' || r.type === '出差' ? '・' + r.item : '')), r.cancel === '待同意' ? el('span', 'stt wait', '申請取消中') : el('span', 'stt ' + (STT[r.status] || ''), r.status));
   it.appendChild(r1);
   const w = [r.when];
-  if (r.hours !== '' && r.type !== '換班' && r.type !== '忘刷卡') w.push(r.hours + ' 小時' + (r.comp ? '，' + r.comp : ''));
+  if (r.hours !== '' && r.type !== '換班' && r.type !== '忘刷卡' && r.type !== '調班') w.push(r.hours + ' 小時' + (r.comp ? '，' + r.comp : ''));
   if (r.type === '換班') w.push('對象：' + r.other);
+  if (r.type === '調班') w.push(r.other + '：' + r.item);
   it.appendChild(el('div', 'rw', w.join('　')));
   const more = [];
   if (r.reason) more.push('原因：' + r.reason);
@@ -853,6 +926,7 @@ function reqItem(r, forMgr) {
   if (forMgr && r.sentAt) more.push('送出 ' + r.sentAt + (forMgr ? '・' + r.home : ''));
   if (more.length) it.appendChild(el('div', 'rm', more.join('\n')));
   if (r.checks && (forMgr || r.status === '待審核')) it.appendChild(el('div', 'warnbox', r.checks.replace(/；/g, '\n')));
+  if (r.flow && r.flow.length && (r.flow.length > 1 || r.status === '待審核')) it.appendChild(flowBox(r.flow));
   if (r.hasFile) { const fb = el('button', 'linkbtn', '看附件'); fb.onclick = () => viewFile(r.id, fb); it.appendChild(fb); }
   if (!forMgr && (r.status === '待審核' || r.status === '待對方確認')) {
     const cb = el('button', 'linkbtn', '撤回這張單');
@@ -1027,7 +1101,7 @@ function openForm(type) {
       const r = await api('reqSubmit', o);
       if (!r.ok) { msgBox.replaceChildren(); renderPreview(pv, r.preview, r.error); go.classList.add('hidden'); check.classList.remove('hidden'); return; }
       show('formCard', false);
-      await loadApply(r.status === '待對方確認' ? '已送出，等對方在 LINE 同意後再送店長' : '已送出，等主管核准');
+      await loadApply(r.status === '待對方確認' ? '已送出，等對方在 LINE 同意後再開始簽核' : '已送出，' + flowNow(r.preview && r.preview.flow));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) { msgBox.replaceChildren(errBox(e.message)); }
     finally { go.disabled = false; }
@@ -1085,6 +1159,7 @@ function renderPreview(pv, p, err) {
   const b = el('div', 'preview');
   b.appendChild(el('div', 'pt', p.summary || ''));
   if (p.lines && p.lines.length) b.appendChild(el('div', 'pl', p.lines.join('\n')));
+  if (p.flow && p.flow.length) b.append(el('div', 'pl', '送出後的簽核順序'), flowBox(p.flow.map(f => Object.assign({}, f, { state: 'wait' }))));
   if (p.warnings && p.warnings.length) b.appendChild(el('div', 'warnbox', '提醒：\n' + p.warnings.join('\n')));
   if (p.blocks && p.blocks.length) b.appendChild(el('div', 'blockbox', '不能送出：\n' + p.blocks.join('\n')));
   pv.appendChild(b);
@@ -1153,7 +1228,7 @@ async function loadApprove() {
   if (!box.dataset.ready) {
     box.replaceChildren();
     const sub = el('div', 'subseg'); sub.id = 'mgrSeg';
-    [['pending', '待審核'], ['shift', '調班'], ['needs', '下月需求']].forEach(([k, t]) => {
+    (isManager() ? [['pending', '待簽核'], ['shift', '調班'], ['needs', '下月需求']] : [['pending', '待簽核']]).forEach(([k, t]) => {
       const b = el('button', k === mgrTab ? 'on' : '', t); b.dataset.k = k;
       b.onclick = () => { mgrTab = k; sub.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k === k)); loadMgrTab(); };
       sub.appendChild(b);
@@ -1179,33 +1254,16 @@ async function loadPending(note) {
     if (!r.ok) { body.replaceChildren(Object.assign(el('div', 'card'))); body.firstChild.appendChild(errBox(r.error)); return; }
     state.counts = state.counts || {};
     const cancels = r.cancels || [];
-    state.counts.approve = r.pending.length + cancels.length;
+    const batches = r.batches || [], toSign = batches.filter(b => b.can && b.main);
+    state.counts.approve = r.pending.length + cancels.length + toSign.length;
     renderTabs();
     body.replaceChildren();
     if (note) { const c = el('div', 'card'); c.appendChild(okBox(note)); body.appendChild(c); }
     const c = el('div', 'card');
-    c.appendChild(el('h2', '', '待審核（' + r.pending.length + '）'));
-    if (!r.pending.length) c.appendChild(el('div', 'small', '目前沒有要審的單'));
-    r.pending.forEach(x => {
-      const it = reqItem(x, true);
-      const acts = el('div', 'acts');
-      const no = el('button', 'btn ghost', '退回'), yes = el('button', 'btn', '核准');
-      const cm = area('意見（退回時必填，同仁看得到）'); cm.style.marginTop = '8px'; cm.style.fontSize = '15px';
-      const mb = el('div');
-      const act = async decision => {
-        if (decision === '退回' && !cm.value.trim()) { mb.replaceChildren(errBox('退回請寫原因')); cm.focus(); return; }
-        no.disabled = yes.disabled = true; mb.replaceChildren(okBox(decision + '中…'));
-        try {
-          const res = await api('approve', { id: x.id, decision, comment: cm.value.trim() });
-          if (!res.ok) { mb.replaceChildren(errBox(res.error)); no.disabled = yes.disabled = false; return; }
-          loadPending(x.name + ' 的' + x.type + '單已' + decision + (res.result ? '：' + res.result : ''));
-        } catch (e) { mb.replaceChildren(errBox(e.message)); no.disabled = yes.disabled = false; }
-      };
-      no.onclick = () => act('退回'); yes.onclick = () => act('核准');
-      acts.append(no, yes);
-      it.append(cm, acts, mb);
-      c.appendChild(it);
-    });
+    c.appendChild(el('h2', '', '輪到你簽（' + (r.pending.length + toSign.length) + '）'));
+    if (!r.pending.length && !toSign.length) c.appendChild(el('div', 'small', '目前沒有要簽的單'));
+    toSign.forEach(x => c.appendChild(batchItem(x)));
+    r.pending.forEach(x => c.appendChild(signItem(x)));
     body.appendChild(c);
     if (cancels.length) {
       const k = el('div', 'card');
@@ -1232,6 +1290,16 @@ async function loadPending(note) {
       });
       body.appendChild(k);
     }
+    const fold = (title, list, draw) => { // 不急的收合起來
+      if (!list.length) return;
+      const k = el('details', 'card'), h = el('summary', '', title + '（' + list.length + '）');
+      h.style.fontWeight = '700';
+      k.append(h, ...list.map(draw));
+      body.appendChild(k);
+    };
+    fold('可以代簽的單', r.proxy || [], signItem);
+    fold('可以代簽的月結', batches.filter(b => b.can && !b.main), batchItem);
+    fold('等其他人簽的單', r.signing || [], x => reqItem(x, true));
     if (r.waiting.length) {
       const w = el('div', 'card');
       w.appendChild(el('h2', '', '等同仁互相確認的換班'));
@@ -1244,6 +1312,7 @@ async function loadPending(note) {
       r.done.forEach(x => d.appendChild(reqItem(x, true)));
       body.appendChild(d);
     }
+    fold('月結簽核', batches.filter(b => !b.can), batchItem);
   } catch (e) { const c = el('div', 'card'); c.appendChild(errBox(e.message)); body.replaceChildren(c); }
 }
 
@@ -1327,7 +1396,8 @@ function editShift(day, s, anchor) {
     try {
       const r = await api('mgrSetShift', Object.assign({ store: day.store, date: day.date, empId: s.empId, reason: reason.value.trim(), dry: true }, payload()));
       if (!r.ok) { mb.replaceChildren(errBox(r.error)); return; }
-      renderPreview(pv, { summary: r.preview.summary, warnings: r.preview.warnings });
+      renderPreview(pv, { summary: r.preview.summary, warnings: r.preview.warnings, flow: r.preview.flow });
+      go.textContent = (r.preview.flow || []).length ? '送出簽核' : '確認修改';
       go.classList.remove('hidden'); check.classList.add('hidden');
     } catch (e) { mb.replaceChildren(errBox(e.message)); }
     finally { check.disabled = false; }
@@ -1338,7 +1408,7 @@ function editShift(day, s, anchor) {
       const r = await api('mgrSetShift', Object.assign({ store: day.store, date: day.date, empId: s.empId, reason: reason.value.trim() }, payload()));
       if (!r.ok) { mb.replaceChildren(errBox(r.error)); return; }
       schedLoaded = false;
-      loadShiftDay('已修改：' + r.summary);
+      loadShiftDay(r.pending ? '已送簽，簽完才會改班表：' + r.summary : '已修改：' + r.summary);
     } catch (e) { mb.replaceChildren(errBox(e.message)); }
     finally { go.disabled = false; }
   };
