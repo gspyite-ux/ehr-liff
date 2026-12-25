@@ -337,7 +337,7 @@
     </div>
     </div>
   </div>
-  <p class="ver">網頁版本 7</p>
+  <p class="ver">網頁版本 8</p>
 </div>
 
 <!-- 打卡成功 -->
@@ -732,7 +732,7 @@ const md = d => d ? (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) : '';
 const errBox = text => el('div', 'msg err', text);
 const okBox = text => el('div', 'msg ok', text);
 const ICON = { '請假': ['假', '#2f6fb5'], '加班': ['加', '#e07a2f'], '忘刷卡': ['卡', '#6b7a8f'], '出差': ['差', '#2a9d74'], '換班': ['換', '#8a5cc7'], '下月需求': ['需', '#c7372f'] };
-const STT = { '待審核': 'wait', '待對方確認': 'wait', '已核准': 'yes', '已退回': 'no', '對方拒絕': 'no', '已撤回': '' };
+const STT = { '待審核': 'wait', '待對方確認': 'wait', '已核准': 'yes', '已退回': 'no', '對方拒絕': 'no', '已撤回': '', '已取消': '' };
 
 function renderTabs() {
   const mgr = isManager();
@@ -817,6 +817,7 @@ function renderApply(keepMsg) {
   const a = d.balances['特休'], b = d.balances['補休'];
   bal.appendChild(a && a.total != null ? el('span', '', '特休剩 ' + a.remain + ' 小時') : el('span', 'gray', '特休：' + ((a && a.note) || '未設定')));
   if (b && b.total) bal.appendChild(el('span', '', '補休剩 ' + b.remain + ' 小時'));
+  (d.makeup || []).forEach(x => bal.appendChild(el('span', x.remain ? '' : 'gray', +x.month.slice(5) + ' 月要補班 ' + x.owed + ' 小時' + (x.remain ? '，還差 ' + x.remain + ' 小時' : '，已補完'))));
   if (d.forgetCount) bal.appendChild(el('span', d.forgetCount >= d.forgetLimit - 1 ? '' : 'gray', '本月忘刷卡 ' + d.forgetCount + ' 次'));
   c.appendChild(bal);
   box.appendChild(c);
@@ -834,7 +835,7 @@ function renderApply(keepMsg) {
 function reqItem(r, forMgr) {
   const it = el('div', 'rq');
   const r1 = el('div', 'r1');
-  r1.append(el('span', 'rt', (forMgr ? r.name + '・' : '') + r.type + (r.type === '請假' ? '・' + r.item : r.type === '出差' ? '・' + r.item : '')), el('span', 'stt ' + (STT[r.status] || ''), r.status));
+  r1.append(el('span', 'rt', (forMgr ? r.name + '・' : '') + r.type + (r.type === '請假' ? '・' + r.item : r.type === '出差' ? '・' + r.item : '')), r.cancel === '待同意' ? el('span', 'stt wait', '申請取消中') : el('span', 'stt ' + (STT[r.status] || ''), r.status));
   it.appendChild(r1);
   const w = [r.when];
   if (r.hours !== '' && r.type !== '換班' && r.type !== '忘刷卡') w.push(r.hours + ' 小時' + (r.comp ? '，' + r.comp : ''));
@@ -845,6 +846,9 @@ function reqItem(r, forMgr) {
   if (r.lines && r.lines.length) more.push(r.lines.join('\n'));
   if (r.monthCount) more.push('本月第 ' + r.monthCount + ' 次忘刷卡（計次）');
   if (r.approver && (r.status === '已核准' || r.status === '已退回')) more.push(r.approver + r.status.slice(1) + (r.comment ? '：' + r.comment : ''));
+  if (r.makeup && r.status !== '已取消') more.push('ALL 班請假，當月要補班 ' + r.makeup + ' 小時');
+  if (r.cancel && r.cancelReason) more.push('取消原因：' + r.cancelReason);
+  if ((r.status === '已取消' || r.cancel === '不同意') && r.result) more.push(r.result);
   if (r.status === '對方拒絕' && r.result) more.push(r.other + '：' + r.result);
   if (forMgr && r.sentAt) more.push('送出 ' + r.sentAt + (forMgr ? '・' + r.home : ''));
   if (more.length) it.appendChild(el('div', 'rm', more.join('\n')));
@@ -858,6 +862,24 @@ function reqItem(r, forMgr) {
       cb.disabled = true;
       try { const x = await api('reqCancel', { id: r.id }); if (!x.ok) { it.appendChild(errBox(x.error)); cb.disabled = false; return; } loadApply('已撤回'); }
       catch (e) { it.appendChild(errBox(e.message)); cb.disabled = false; }
+    };
+    it.appendChild(cb);
+  }
+  if (r.canCancel) {
+    const cb = el('button', 'linkbtn', forMgr ? '取消這張單' : '申請取消');
+    cb.style.color = 'var(--red)';
+    cb.onclick = async () => {
+      const why = prompt(forMgr ? '取消原因（同仁看得到）' : '取消原因（店長同意後才會取消）');
+      if (why === null) return;
+      if (!why.trim()) { alert('請寫取消原因'); return; }
+      cb.disabled = true;
+      try {
+        const x = forMgr ? await api('reqRevoke', { id: r.id, decision: '取消', comment: why.trim() }) : await api('reqCancel', { id: r.id, reason: why.trim() });
+        if (!x.ok) { it.appendChild(errBox(x.error)); cb.disabled = false; return; }
+        schedLoaded = false;
+        if (forMgr) loadPending(r.name + ' 的' + r.type + '單已取消' + (x.result ? '：' + x.result : ''));
+        else loadApply('已送出取消申請，等店長同意；同意前這張單仍有效');
+      } catch (e) { it.appendChild(errBox(e.message)); cb.disabled = false; }
     };
     it.appendChild(cb);
   }
@@ -1156,7 +1178,8 @@ async function loadPending(note) {
     const r = await api('approvals');
     if (!r.ok) { body.replaceChildren(Object.assign(el('div', 'card'))); body.firstChild.appendChild(errBox(r.error)); return; }
     state.counts = state.counts || {};
-    state.counts.approve = r.pending.length;
+    const cancels = r.cancels || [];
+    state.counts.approve = r.pending.length + cancels.length;
     renderTabs();
     body.replaceChildren();
     if (note) { const c = el('div', 'card'); c.appendChild(okBox(note)); body.appendChild(c); }
@@ -1184,6 +1207,31 @@ async function loadPending(note) {
       c.appendChild(it);
     });
     body.appendChild(c);
+    if (cancels.length) {
+      const k = el('div', 'card');
+      k.appendChild(el('h2', '', '同仁申請取消（' + cancels.length + '）'));
+      cancels.forEach(x => {
+        const it = reqItem(x, true);
+        const acts = el('div', 'acts'), mb = el('div');
+        const no = el('button', 'btn ghost', '不同意'), yes = el('button', 'btn', '同意取消');
+        const cm = area('意見（不同意時必填，同仁看得到）'); cm.style.marginTop = '8px'; cm.style.fontSize = '15px';
+        const act = async decision => {
+          if (decision === '不同意' && !cm.value.trim()) { mb.replaceChildren(errBox('不同意請寫原因')); cm.focus(); return; }
+          no.disabled = yes.disabled = true; mb.replaceChildren(okBox('處理中…'));
+          try {
+            const res = await api('reqRevoke', { id: x.id, decision, comment: cm.value.trim() });
+            if (!res.ok) { mb.replaceChildren(errBox(res.error)); no.disabled = yes.disabled = false; return; }
+            schedLoaded = false;
+            loadPending(x.name + ' 的' + x.type + '單' + (decision === '取消' ? '已取消' + (res.result ? '：' + res.result : '') : '維持有效'));
+          } catch (e) { mb.replaceChildren(errBox(e.message)); no.disabled = yes.disabled = false; }
+        };
+        no.onclick = () => act('不同意'); yes.onclick = () => act('取消');
+        acts.append(no, yes);
+        it.append(cm, acts, mb);
+        k.appendChild(it);
+      });
+      body.appendChild(k);
+    }
     if (r.waiting.length) {
       const w = el('div', 'card');
       w.appendChild(el('h2', '', '等同仁互相確認的換班'));
@@ -1226,6 +1274,10 @@ async function loadShiftDay(note) {
       const b = el('button', 'staff');
       const l = el('div');
       l.append(el('div', 'nm', s.name), el('div', 'mm', s.shift && s.shift.kind === '上班' ? s.shift.time + (s.shift.away ? '・在' + s.shift.location : '') : (s.manual ? '已在 LINE 調整過' : '')));
+      const mk = s.makeup || {}, mt = [];
+      if (s.makeupToday) mt.push('這天補班 ' + s.makeupToday + ' 小時');
+      if (mk.remain) mt.push('本月還要補班 ' + mk.remain + ' 小時');
+      if (mt.length) l.appendChild(el('div', 'mm', mt.join('・')));
       b.append(l, s.shift ? codeChip(s.shift) : el('span', 'code bad', '無'));
       b.onclick = () => editShift(r, s, c);
       list.appendChild(b);
@@ -1249,19 +1301,25 @@ function editShift(day, s, anchor) {
   locs.sort((a, b) => (a === day.store ? -1 : b === day.store ? 1 : 0));
   locs.forEach(loc => day.options.filter(o => o.loc === loc).forEach(o => opts.push({ value: '上班|' + o.loc + '|' + o.code, text: (o.loc === day.store ? '' : o.loc + ' ') + o.code + ' 班 ' + o.time })));
   opts.push({ value: '休息日', text: '休（休息日）' }, { value: '例假', text: '例假' });
+  const mk = s.makeup || {};
+  if (mk.remain && s.shift && s.shift.kind === '上班') opts.unshift({ value: '補班', text: '班不變，延長補班' });
+  if (s.makeupToday) opts.push({ value: '刪除補班', text: '刪除這天的補班登記（' + s.makeupToday + ' 小時）' });
   const pick = sel([{ value: '', text: '請選擇' }].concat(opts));
   const reason = area('例如：人力調整、同仁臨時請託');
   f.append(field('新的班', pick, 'eNew'), field('原因（同仁會看到）', reason, 'eWhy'));
+  const mkIn = inp('number', '', { min: 0, max: mk.remain || 0, step: 0.5, placeholder: '0' });
+  if (mk.remain) f.append(field('其中補班幾小時（本月還差 ' + mk.remain + ' 小時）', mkIn, 'eMk'));
   const pv = el('div'), mb = el('div');
   const cancel = el('button', 'btn ghost', '取消'), check = el('button', 'btn', '檢查'), go = el('button', 'btn hidden', '確認修改');
   const btns = el('div', 'two'); btns.style.marginTop = '14px'; btns.append(cancel, check);
   f.append(pv, mb, btns, go);
   const payload = () => {
     const v = pick.value.split('|');
-    return v[0] === '上班' ? { kind: '上班', loc: v[1], code: v[2] } : { kind: v[0] };
+    const makeup = Number(mkIn.value) || 0;
+    return v[0] === '上班' ? { kind: '上班', loc: v[1], code: v[2], makeup } : { kind: v[0], makeup };
   };
   const reset = () => { pv.replaceChildren(); go.classList.add('hidden'); check.classList.remove('hidden'); mb.replaceChildren(); };
-  pick.onchange = reset;
+  pick.onchange = mkIn.oninput = reset;
   cancel.onclick = () => f.remove();
   check.onclick = async () => {
     if (!pick.value) { mb.replaceChildren(errBox('請選新的班')); return; }
